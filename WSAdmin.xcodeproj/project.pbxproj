@@ -25,6 +25,7 @@
 		0244213B2DB998D20057E961 /* ValidateMonthProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0244213A2DB998C80057E961 /* ValidateMonthProgressView.swift */; };
 		0249D81E305B219200B62060 /* TutorDetailLoadExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0249D81D305B219200B62060 /* TutorDetailLoadExtension.swift */; };
 		025232A92CEAB44E0071A995 /* TutorServiceListSelectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 025232A82CEAB4340071A995 /* TutorServiceListSelectionView.swift */; };
+		026D596530A0F47500F69CFF /* BilledTutorValidationSet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 026D596430A0F47500F69CFF /* BilledTutorValidationSet.swift */; };
 		0272F1E730885A77008D2D55 /* SheetVersionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0272F1E630885A77008D2D55 /* SheetVersionStore.swift */; };
 		0275E104303E8CF30052A04E /* AppFolders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0275E103303E8CDD0052A04E /* AppFolders.swift */; };
 		028589BF302A7DC40093E8D6 /* ValidateDataIntegrityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 028589BE302A7DC40093E8D6 /* ValidateDataIntegrityView.swift */; };
@@ -118,6 +119,7 @@
 		0249D81D305B219200B62060 /* TutorDetailLoadExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TutorDetailLoadExtension.swift; sourceTree = "<group>"; };
 		025232A82CEAB4340071A995 /* TutorServiceListSelectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TutorServiceListSelectionView.swift; sourceTree = "<group>"; };
 		02620E042D2846F3001E09F3 /* WSAdminRelease.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = WSAdminRelease.entitlements; sourceTree = "<group>"; };
+		026D596430A0F47500F69CFF /* BilledTutorValidationSet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BilledTutorValidationSet.swift; sourceTree = "<group>"; };
 		0272F1E630885A77008D2D55 /* SheetVersionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SheetVersionStore.swift; sourceTree = "<group>"; };
 		0275E103303E8CDD0052A04E /* AppFolders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppFolders.swift; sourceTree = "<group>"; };
 		028589BE302A7DC40093E8D6 /* ValidateDataIntegrityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ValidateDataIntegrityView.swift; sourceTree = "<group>"; };
@@ -322,6 +324,7 @@
 				02E76E3A2CC309FB002AC504 /* StudentBillingMonth.swift */,
 				02E76E402CC30A53002AC504 /* TutorBillingRow.swift */,
 				02E76E3C2CC30A34002AC504 /* TutorBillingMonth.swift */,
+				026D596430A0F47500F69CFF /* BilledTutorValidationSet.swift */,
 				02E76DFF2CBDF99F002AC504 /* InvoiceLine.swift */,
 				02E76E012CBDFA14002AC504 /* Invoice.swift */,
 				029E4E082CCACDA20080AD4E /* BillArray.swift */,
@@ -563,6 +566,7 @@
 				020BF3232CD8887F000890AF /* LocationListView.swift in Sources */,
 				02E76E412CC30A58002AC504 /* TutorBillingRow.swift in Sources */,
 				02AC9BBB2C8645E1007391A7 /* RefDataVM.swift in Sources */,
+				026D596530A0F47500F69CFF /* BilledTutorValidationSet.swift in Sources */,
 				020BF3252CD88901000890AF /* ServiceListView.swift in Sources */,
 				02A712D32D8F41C100D90799 /* TutorAvailabilityRow.swift in Sources */,
 				02F6D0E12C8BE306007AB4D4 /* TutorService.swift in Sources */,

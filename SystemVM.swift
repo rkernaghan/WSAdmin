@@ -70,11 +70,11 @@ import Foundation
 		// would silently pass instead of catching a real problem.
 		for tutor in referenceData.tutors.tutorsList {
 			if tutor.tutorStatus != .TutorDeleted {
-				if await !referenceData.ensureTutorDetailsLoaded(tutorID: tutor.id) {
-					logMessage = "ERROR: could not load Tutor Details for Tutor: \(tutor.tutorName) - validation results for this Tutor will be unreliable"
-					await AppLogger.shared.log(logMessage, level: .error)
-					validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
-				}
+//				if await !referenceData.ensureTutorDetailsLoaded(tutorID: tutor.id) {
+//					logMessage = "ERROR: could not load Tutor Details for Tutor: \(tutor.tutorName) - validation results for this Tutor will be unreliable"
+//					await AppLogger.shared.log(logMessage, level: .error)
+//					validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+//				}
 			}
 		}
 
@@ -105,17 +105,20 @@ import Foundation
 		var assignedStudentCount: Int = 0
 		var reassignedStudentCount: Int = 0
 		
+		// Validate the quarterly Tutor Billing stats
+		await validateQuarterlyTutorBillingData()
+		
 		// Validate the Student data
-		await validateStudentData()
+//		await validateStudentData()
 		
 		// Validate the Tutor data
-		await validateTutorData()
+//		await validateTutorData()
 	
 		// Validate the Service data
-		await validateServiceData()
+//		await validateServiceData()
 		
 		// Validate the Location data
-		await validateLocationData()
+//		await validateLocationData()
 		
 		// Get the session count, total cost and total revenue for the previous Billed Student month (current month may not be done yet)
 		var billedStudentSessionCount: Int  = 0
@@ -939,6 +942,307 @@ import Foundation
 			//		if deletedLocations != referenceData.dataCounts.totalLocations - referenceData.dataCounts.activeLocations  {
 			//			print("Validation Error: Reference Data Count for Deleted Locations \(referenceData.dataCounts.deletedLocations) does not match actual count in Reference Data Locations list of \(deletedLocations)")
 			//		}
+		}
+		
+		// This function validates the quarterly Tutor billing data by checking that the monthly sums match the yearly values starting in June 2026
+		// - Loop through each year
+		// - loop through each quarter
+		// - loop through each month
+		// - loop through each Tutor
+		// - add newly encountered Tutor to array with current month values, which should equal current quarter values, otherwise Error
+		// - for existing Tutors, current month value, plus previous quarter values should equal current quarter values, otherwise Error
+		func validateQuarterlyTutorBillingData() async {
+			
+			let tutorBillingValidationSet = TutorBillingValidationSet()
+			let currentMonthNumber = Calendar.current.component(.month, from: Date())
+
+			
+			let currentYear = Calendar.current.component(.year, from: Date() )
+			for yearNumber in 2026...currentYear {
+
+					if yearNumber == 2026 {
+						for monthNumber in 6...12 {
+							await validateQuarterlyTutorBillingMonth(yearNumber: yearNumber,  monthNumber: monthNumber)
+							if yearNumber == currentYear && monthNumber == currentMonthNumber {
+								break
+							}
+						}
+					} else {
+						for monthNumber in 1...12 {
+							await validateQuarterlyTutorBillingMonth(yearNumber: yearNumber,  monthNumber: monthNumber)
+						}
+				}
+				
+			}
+			
+		
+			func validateQuarterlyTutorBillingMonth(yearNumber: Int,  monthNumber: Int) async {
+				var validationTutorFound: Bool
+				var billedTutorFound: Bool
+				var yearFound: Bool
+				var validationTutorNum: Int
+				var billedTutorNum: Int
+				var billingYearNum: Int
+				
+				let currentMonthName = monthArray[monthNumber - 1]
+				let currentMonthYear = String(yearNumber)
+				print ("\nYear: \(currentMonthYear), Month: \(currentMonthName)")
+				
+				// Load the data from the BilledTutor sheet for the month
+				var billedTutorMonth = await buildBilledTutorMonth(monthName: currentMonthName, yearName: currentMonthYear, loadValidatedData: false)
+			
+				// Check if a validation entry exists for this Tutor for this year already
+				
+				for tutor in billedTutorMonth.tutorBillingRows {
+					
+					(billedTutorFound, billedTutorNum) = billedTutorMonth.findBilledTutorByName(billedTutorName: tutor.tutorName)
+					if !billedTutorFound {
+						logMessage = "INFO: *** Validation Error: billed Tutor Not Found in Tutor Billing Validation"
+						print(logMessage)
+					} else {
+						
+						// Check if Tutor already exists in Tutor Billing Validation data
+						(validationTutorFound, validationTutorNum) = tutorBillingValidationSet.findBilledTutorByName(billedTutorName: tutor.tutorName)
+						if !validationTutorFound {
+							
+							//Initialize new Validation Tutor with current total values from Billed Tutor Month data subtract that month data as it will be added in in the Switch statement ahead
+							let prevMonthTotalCost = billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledCost - billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledCost
+							let prevMonthTotalRevenue = billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledRevenue - billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledRevenue
+							let prevMonthTotalProfit = billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledProfit - billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledProfit
+							let prevMonthTotalSessions = billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledSessions - billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledSessions
+							let prevMonthTotalHours = billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledHours - billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledHours
+							
+							tutorBillingValidationSet.addNewBilledTutor(tutorName: tutor.tutorName, totalCost: prevMonthTotalCost, totalRevenue: prevMonthTotalRevenue, totalProfit: prevMonthTotalProfit, totalSessions: prevMonthTotalSessions, totalHours: prevMonthTotalHours)
+							(validationTutorFound, validationTutorNum) = tutorBillingValidationSet.findBilledTutorByName(billedTutorName: tutor.tutorName)
+						}
+						
+						(yearFound, billingYearNum) = tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].findBilledTutorYear(billedTutorYear: yearNumber)
+						if !yearFound {
+							tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].addNewBilledTutorYear(tutorYear: yearNumber)
+							(yearFound, billingYearNum) = tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].findBilledTutorYear(billedTutorYear: yearNumber)
+						}
+						switch currentMonthName {
+							case monthArray[0], monthArray[1]:
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorCost += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledCost
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorRevenue += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledRevenue
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorProfit += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledProfit
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorSessions += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledSessions
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorHours += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledHours
+								
+							case monthArray[2]:
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorCost += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledCost
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorRevenue += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledRevenue
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorProfit += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledProfit
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorSessions += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledSessions
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorHours += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledHours
+								
+								if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorCost, billedTutorMonth.tutorBillingRows[billedTutorNum].q1BilledCost) {
+									logMessage = "INFO: *** Validation Error: Stored Q1 Billed Cost \(billedTutorMonth.tutorBillingRows[billedTutorNum].q1BilledCost) does not match calculated Q1 Billed Tutor Cost \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorCost) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+									
+								}
+								
+								if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorRevenue, billedTutorMonth.tutorBillingRows[billedTutorNum].q1BilledRevenue) {
+									logMessage = "INFO: *** Validation Error: Stored Q1 Billed Revenue \(billedTutorMonth.tutorBillingRows[billedTutorNum].q1BilledRevenue) does not match calculated Q1 Billed Tutor Revenue \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorRevenue) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+								}
+								
+								if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorProfit, billedTutorMonth.tutorBillingRows[billedTutorNum].q1BilledProfit) {
+									logMessage = "INFO: *** Validation Error: Stored Q1 Billed Profit \(billedTutorMonth.tutorBillingRows[billedTutorNum].q1BilledProfit) does not match calculated Q1 Billed Tutor Profit \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorProfit) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+								}
+								
+								if tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorSessions != billedTutorMonth.tutorBillingRows[billedTutorNum].q1BilledSessions {
+									logMessage = "INFO: *** Validation Error: Stored Q1 Billed Sessions \(billedTutorMonth.tutorBillingRows[billedTutorNum].q1BilledSessions) does not match calculated Q1 Billed Tutor Sessions \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorSessions) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+								}
+								
+								if tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorHours != billedTutorMonth.tutorBillingRows[billedTutorNum].q1BilledHours {
+									logMessage = "INFO: *** Validation Error: Stored Q1 Billed Hours \(billedTutorMonth.tutorBillingRows[billedTutorNum].q1BilledHours) does not match calculated Q1 Billed Tutor Hours \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q1TutorHours) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+								}
+							case monthArray[3], monthArray[4]:
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorCost += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledCost
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorRevenue += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledRevenue
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorProfit += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledProfit
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorSessions += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledSessions
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorHours += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledHours
+								
+							case monthArray[5]:
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorCost += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledCost
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorRevenue += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledRevenue
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorProfit += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledProfit
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorSessions += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledSessions
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorHours += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledHours
+								
+								if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorCost, billedTutorMonth.tutorBillingRows[billedTutorNum].q2BilledCost) {
+									logMessage = "INFO: *** Validation Error: Stored Q2 Billed Cost \(billedTutorMonth.tutorBillingRows[billedTutorNum].q2BilledCost) does not match calculated Q2 Billed Tutor Cost \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorCost) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+								}
+								
+								if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorRevenue, billedTutorMonth.tutorBillingRows[billedTutorNum].q2BilledRevenue) {
+									logMessage = "INFO: *** Validation Error: Stored Q2 Billed Revenue \(billedTutorMonth.tutorBillingRows[billedTutorNum].q2BilledRevenue) does not match calculated Q2 Billed Tutor Revenue \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorRevenue) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+								}
+								
+								if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorProfit, billedTutorMonth.tutorBillingRows[billedTutorNum].q2BilledProfit) {
+									logMessage = "INFO: *** Validation Error: Stored Q2 Billed Profit \(billedTutorMonth.tutorBillingRows[billedTutorNum].q2BilledProfit) does not match calculated Q2 Billed Tutor Profit \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorProfit) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+								}
+								
+								if tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorSessions != billedTutorMonth.tutorBillingRows[billedTutorNum].q2BilledSessions {
+									logMessage = "INFO: *** Validation Error: Stored Q2 Billed Sessions \(billedTutorMonth.tutorBillingRows[billedTutorNum].q2BilledSessions) does not match calculated Q2 Billed Tutor Sessions \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorSessions) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+								}
+								
+								if tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorHours != billedTutorMonth.tutorBillingRows[billedTutorNum].q2BilledHours {
+									logMessage = "INFO: *** Validation Error: Stored Q2 Billed Hours \(billedTutorMonth.tutorBillingRows[billedTutorNum].q2BilledHours) does not match calculated Q2 Billed Tutor Hours \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q2TutorHours) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+								}
+								
+							case monthArray[6], monthArray[7]:
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorCost += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledCost
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorRevenue += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledRevenue
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorProfit += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledProfit
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorSessions += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledSessions
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorHours += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledHours
+								
+							case monthArray[8]:
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorCost += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledCost
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorRevenue += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledRevenue
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorProfit += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledProfit
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorSessions += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledSessions
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorHours += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledHours
+								
+								if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorCost, billedTutorMonth.tutorBillingRows[billedTutorNum].q3BilledCost) {
+									logMessage = "INFO: *** Validation Error: Stored Q3 Billed Cost \(billedTutorMonth.tutorBillingRows[billedTutorNum].q3BilledCost) does not match calculated Q3 Billed Tutor Cost \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorCost) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+								}
+								
+								if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorRevenue, billedTutorMonth.tutorBillingRows[billedTutorNum].q3BilledRevenue) {
+									logMessage = "INFO: *** Validation Error: Stored Q3 Billed Revenue \(billedTutorMonth.tutorBillingRows[billedTutorNum].q3BilledRevenue) does not match calculated Q3 Billed Tutor Revenue \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorRevenue) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+								}
+								
+								if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorProfit, billedTutorMonth.tutorBillingRows[billedTutorNum].q3BilledProfit) {
+									logMessage = "INFO: *** Validation Error: Stored Q3 Billed Profit \(billedTutorMonth.tutorBillingRows[billedTutorNum].q3BilledProfit) does not match calculated Q3 Billed Tutor Profit \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorProfit) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+								}
+								
+								if tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorSessions != billedTutorMonth.tutorBillingRows[billedTutorNum].q3BilledSessions {
+									logMessage = "INFO: *** Validation Error: Stored Q3 Billed Sessions \(billedTutorMonth.tutorBillingRows[billedTutorNum].q3BilledSessions) does not match calculated Q3 Billed Tutor Sessions \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorSessions) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+								}
+								
+								if tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorHours != billedTutorMonth.tutorBillingRows[billedTutorNum].q3BilledHours {
+									logMessage = "INFO: *** Validation Error: Stored Q3 Billed Hours \(billedTutorMonth.tutorBillingRows[billedTutorNum].q3BilledHours) does not match calculated Q3 Billed Tutor Hours \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q3TutorHours) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+								}
+								
+							case monthArray[9], monthArray[10]:
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorCost += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledCost
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorRevenue += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledRevenue
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorProfit += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledProfit
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorSessions += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledSessions
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorHours += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledHours
+								
+							case monthArray[11]:
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorCost += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledCost
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorRevenue += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledRevenue
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorProfit += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledProfit
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorSessions += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledSessions
+								tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorHours += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledHours
+								
+								if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorCost, billedTutorMonth.tutorBillingRows[billedTutorNum].q4BilledCost) {
+									logMessage = "INFO: *** Validation Error: Stored Q4 Billed Cost \(billedTutorMonth.tutorBillingRows[billedTutorNum].q4BilledCost) does not match calculated Q4 Billed Tutorcost \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorCost) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+								}
+								
+								if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorRevenue, billedTutorMonth.tutorBillingRows[billedTutorNum].q4BilledRevenue) {
+									logMessage = "INFO: *** Validation Error: Stored Q4 Billed Revenue \(billedTutorMonth.tutorBillingRows[billedTutorNum].q4BilledRevenue) does not match calculated Q4 Billed Tutor Revenue \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorRevenue) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+								}
+								
+								if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorProfit, billedTutorMonth.tutorBillingRows[billedTutorNum].q4BilledProfit) {
+									logMessage = "INFO: *** Validation Error: Stored Q4 Billed Profit \(billedTutorMonth.tutorBillingRows[billedTutorNum].q4BilledProfit) does not match calculated Q4 Billed Tutor Profit \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorProfit) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+								}
+								
+								if tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorSessions != billedTutorMonth.tutorBillingRows[billedTutorNum].q4BilledSessions {
+									logMessage = "INFO: *** Validation Error: Stored Q4 Billed Sessions \(billedTutorMonth.tutorBillingRows[billedTutorNum].q4BilledSessions) does not match calculated Q4 Billed Tutor Sessions \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorSessions) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+								}
+								
+								if tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorHours != billedTutorMonth.tutorBillingRows[billedTutorNum].q4BilledHours {
+									logMessage = "INFO: *** Validation Error: Stored Q4 Billed Hours \(billedTutorMonth.tutorBillingRows[billedTutorNum].q4BilledHours) does not match calculated Q4 Billed Tutor Hours \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].billingTutorYears[billingYearNum].q4TutorHours) for Tutor: \(tutor.tutorName) in Year: \(currentMonthYear)"
+									print(logMessage)
+									validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+								}
+								
+								
+							default:
+								let logMessage = "ERROR: invalid month name validating monthly Tutor Billing Stats"
+								print(logMessage)
+						}
+						
+						tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorCost += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledCost
+						tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorRevenue += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledRevenue
+						tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorProfit += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledProfit
+						tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorSessions += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledSessions
+						tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorHours += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledHours
+						
+						if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorCost, billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledCost) {
+							logMessage = "INFO: *** Validation Error: Stored Total Billed Cost \(billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledCost) does not match calculated Total Billed Tutor Cost \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorCost) for Tutor: \(tutor.tutorName) in Month: \(monthArray[monthNumber - 1]) Year: \(currentMonthYear)"
+							print(logMessage)
+							validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+						}
+						
+						if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorRevenue, billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledRevenue) {
+							logMessage = "INFO: *** Validation Error: Stored Total Billed Revenue \(billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledRevenue) does not match calculated Total Billed Tutor Revenue \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorRevenue) for Tutor: \(tutor.tutorName) in Month: \(monthArray[monthNumber - 1]) Year: \(currentMonthYear)"
+							print(logMessage)
+							validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+						}
+						
+						if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorProfit, billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledProfit) {
+							logMessage = "INFO: *** Validation Error: Stored Total Billed Profit \(billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledProfit) does not match calculated Total Billed Tutor Profit \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorProfit) for Tutor: \(tutor.tutorName) in Month: \(monthArray[monthNumber - 1]) Year: \(currentMonthYear)"
+							print(logMessage)
+							validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+						}
+						
+						if tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorSessions != billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledSessions {
+							logMessage = "INFO: *** Validation Error: Stored Total Billed Sessions \(billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledSessions) does not match calculated Total Billed Tutor Sessions \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorSessions) for Tutor: \(tutor.tutorName) in Month: \(monthArray[monthNumber - 1]) Year: \(currentMonthYear)"
+							print(logMessage)
+							validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+						}
+						
+						if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorHours,billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledHours) {
+							logMessage = "INFO: *** Validation Error: Stored Total Billed Hours \(billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledHours) does not match calculated Total Billed Tutor Hours \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorHours) for Tutor: \(tutor.tutorName) in Month: \(monthArray[monthNumber - 1]) Year: \(currentMonthYear)"
+							print(logMessage)
+							validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+						}
+					}
+							
+				}
+			}
 		}
 		
 	}

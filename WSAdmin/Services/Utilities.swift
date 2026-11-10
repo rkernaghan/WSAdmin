@@ -1570,6 +1570,14 @@ func validateDateField(dateField: String, monthName: String) -> Bool {
 // may contain thousands separators (e.g. "1,234.50"), which Double(String) rejects, so strip them and retry.
 // Returns 0.0 if the value cannot be parsed.
 //
+/// Dollars as a Double -> whole cents, so money totals can be compared exactly
+func toCents(_ dollars: Double) -> Int { Int((dollars * 100).rounded()) }
+
+/// True if two dollar amounts differ by no more than `allowed` cents.
+/// Quarter totals are summed from up to 3 monthly values that were each rounded to cents when stored,
+/// so a total can legitimately differ from the stored quarter by 1 cent per month (default 3).
+func withinCents(_ a: Double, _ b: Double, allowed: Int = 3) -> Bool { abs(toCents(a) - toCents(b)) <= allowed }
+
 func sheetDouble(_ cellValue: String) -> Double {
 	let trimmed = cellValue.trimmingCharacters(in: .whitespaces)
 	if let value = Double(trimmed) { return value }

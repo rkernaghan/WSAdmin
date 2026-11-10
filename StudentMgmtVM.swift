@@ -147,6 +147,10 @@ import Foundation
 			return(false, logMessage)
 		}
 		let originalLocation = referenceData.students.studentsList[studentNum].studentLocation
+		let originalEmail = referenceData.students.studentsList[studentNum].studentContactEmail
+		let originalPhone = referenceData.students.studentsList[studentNum].studentContactPhone
+		let originalClientLastName = referenceData.students.studentsList[studentNum].studentContactLastName
+		let originalClientFirstName = referenceData.students.studentsList[studentNum].studentContactFirstName
 		
 		referenceData.students.studentsList[studentNum].studentName = studentName
 		referenceData.students.studentsList[studentNum].studentContactFirstName = contactFirstName
@@ -187,8 +191,8 @@ import Foundation
 			}
 			
 			if completionFlag {
-				if studentName != originalStudentName {
-					// Change the Student Name in any Tutors that Students is assigned to (check all assigned Tutors in case Student assigned to more than one in a month)
+				if studentName != originalStudentName || originalEmail != contactEmail || originalPhone != contactPhone || originalClientFirstName != contactFirstName || originalClientLastName != contactLastName {
+					// Change the Student data in any Tutors that Students is assigned to (check all assigned Tutors in case Student assigned to more than one in a month)
 					for tutor in referenceData.tutors.tutorsList {
 						if tutor.tutorStatus == .TutorAssigned {
 							guard completionFlag else { break }
