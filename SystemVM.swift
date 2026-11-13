@@ -70,11 +70,11 @@ import Foundation
 		// would silently pass instead of catching a real problem.
 		for tutor in referenceData.tutors.tutorsList {
 			if tutor.tutorStatus != .TutorDeleted {
-//				if await !referenceData.ensureTutorDetailsLoaded(tutorID: tutor.id) {
-//					logMessage = "ERROR: could not load Tutor Details for Tutor: \(tutor.tutorName) - validation results for this Tutor will be unreliable"
-//					await AppLogger.shared.log(logMessage, level: .error)
-//					validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
-//				}
+				if await !referenceData.ensureTutorDetailsLoaded(tutorID: tutor.id) {
+					logMessage = "ERROR: could not load Tutor Details for Tutor: \(tutor.tutorName) - validation results for this Tutor will be unreliable"
+					await AppLogger.shared.log(logMessage, level: .error)
+					validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+				}
 			}
 		}
 
@@ -109,16 +109,16 @@ import Foundation
 		await validateQuarterlyTutorBillingData()
 		
 		// Validate the Student data
-//		await validateStudentData()
+		await validateStudentData()
 		
 		// Validate the Tutor data
-//		await validateTutorData()
+		await validateTutorData()
 	
 		// Validate the Service data
-//		await validateServiceData()
+		await validateServiceData()
 		
 		// Validate the Location data
-//		await validateLocationData()
+		await validateLocationData()
 		
 		// Get the session count, total cost and total revenue for the previous Billed Student month (current month may not be done yet)
 		var billedStudentSessionCount: Int  = 0
@@ -1211,19 +1211,19 @@ import Foundation
 						tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorHours += billedTutorMonth.tutorBillingRows[billedTutorNum].monthBilledHours
 						
 						if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorCost, billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledCost) {
-							logMessage = "INFO: *** Validation Error: Stored Total Billed Cost \(billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledCost) does not match calculated Total Billed Tutor Cost \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorCost) for Tutor: \(tutor.tutorName) in Month: \(monthArray[monthNumber - 1]) Year: \(currentMonthYear)"
+							logMessage = "INFO: *** Validation Error: Stored Total Billed Cost \(billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledCost) does not match calculated Total Billed Tutor Cost \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorCost) for Tutor: \(tutor.tutorName) in Month: \(monthArray[monthNumber - 1]) Year: \(currentMonthYear); Difference is: \(billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledCost - tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorCost)"
 							print(logMessage)
 							validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 						}
 						
 						if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorRevenue, billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledRevenue) {
-							logMessage = "INFO: *** Validation Error: Stored Total Billed Revenue \(billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledRevenue) does not match calculated Total Billed Tutor Revenue \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorRevenue) for Tutor: \(tutor.tutorName) in Month: \(monthArray[monthNumber - 1]) Year: \(currentMonthYear)"
+							logMessage = "INFO: *** Validation Error: Stored Total Billed Revenue \(billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledRevenue) does not match calculated Total Billed Tutor Revenue \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorRevenue) for Tutor: \(tutor.tutorName) in Month: \(monthArray[monthNumber - 1]) Year: \(currentMonthYear); Difference is: \(billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledRevenue - tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorRevenue)"
 							print(logMessage)
 							validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 						}
 						
 						if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorProfit, billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledProfit) {
-							logMessage = "INFO: *** Validation Error: Stored Total Billed Profit \(billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledProfit) does not match calculated Total Billed Tutor Profit \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorProfit) for Tutor: \(tutor.tutorName) in Month: \(monthArray[monthNumber - 1]) Year: \(currentMonthYear)"
+							logMessage = "INFO: *** Validation Error: Stored Total Billed Profit \(billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledProfit) does not match calculated Total Billed Tutor Profit \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorProfit) for Tutor: \(tutor.tutorName) in Month: \(monthArray[monthNumber - 1]) Year: \(currentMonthYear); Difference is \(billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledProfit - tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorProfit)"
 							print(logMessage)
 							validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 						}
@@ -1235,7 +1235,7 @@ import Foundation
 						}
 						
 						if !withinCents(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorHours,billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledHours) {
-							logMessage = "INFO: *** Validation Error: Stored Total Billed Hours \(billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledHours) does not match calculated Total Billed Tutor Hours \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorHours) for Tutor: \(tutor.tutorName) in Month: \(monthArray[monthNumber - 1]) Year: \(currentMonthYear)"
+							logMessage = "INFO: *** Validation Error: Stored Total Billed Hours \(billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledHours) does not match calculated Total Billed Tutor Hours \(tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorHours) for Tutor: \(tutor.tutorName) in Month: \(monthArray[monthNumber - 1]) Year: \(currentMonthYear); Difference is \(billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledHours - tutorBillingValidationSet.tutorBillingValidationTutors[validationTutorNum].totalTutorHours)"
 							print(logMessage)
 							validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 						}

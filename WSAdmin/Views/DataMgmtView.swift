@@ -139,6 +139,7 @@ struct SideView: View {
 	@State private var isSystemResetting = false					// To disable Reset Test Files Files button when processing
 	@State private var isSystemBackingUp = false					// To disable Backup System button when processing
 	@State private var creatingNewYearsFiles = false				// To disable Create New Years Files button when processing
+	@State private var showNewYearConfirm = false					// To show the "is it early January?" confirmation pop-up
 	@State private var updatingTimesheetFileIDs = false				// To disable Update Timesheet FileIDs button when processing
 	
 	var body: some View {
@@ -289,26 +290,7 @@ struct SideView: View {
 			Spacer()
 			
 			Button(action: {
-				Task {
-					statusMessage = " "
-					creatingNewYearsFiles = true
-					do {
-						let (generateResult, generateMessage) = try await systemVM.generateNewYearFiles(referenceData: referenceData)
-						creatingNewYearsFiles = false
-
-						if !generateResult {
-							showAlert.toggle()
-							buttonErrorMsg = generateMessage
-						} else {
-							statusMessage = "Files Generated For New Year"
-						}
-					} catch {
-						creatingNewYearsFiles = false
-						buttonErrorMsg = "ERROR: Unable to generate New Year files. \(error.localizedDescription)"
-						await AppLogger.shared.log("\(buttonErrorMsg) (\(error))", level: .error)
-						showAlert = true
-					}
-				}
+				showNewYearConfirm = true
 			} ) {
 				if creatingNewYearsFiles {
 					ProgressView()
@@ -317,6 +299,33 @@ struct SideView: View {
 				}
 			}
 			.disabled(creatingNewYearsFiles)
+			.alert("Create New Year Files?", isPresented: $showNewYearConfirm) {
+				Button("Cancel", role: .cancel) { }
+				Button("Proceed") {
+					Task {
+						statusMessage = " "
+						creatingNewYearsFiles = true
+						do {
+							let (generateResult, generateMessage) = try await systemVM.generateNewYearFiles(referenceData: referenceData)
+							creatingNewYearsFiles = false
+
+							if !generateResult {
+								showAlert.toggle()
+								buttonErrorMsg = generateMessage
+							} else {
+								statusMessage = "Files Generated For New Year"
+							}
+						} catch {
+							creatingNewYearsFiles = false
+							buttonErrorMsg = "ERROR: Unable to generate New Year files. \(error.localizedDescription)"
+							await AppLogger.shared.log("\(buttonErrorMsg) (\(error))", level: .error)
+							showAlert = true
+						}
+					}
+				}
+			} message: {
+				Text("This should only be run in early January. Please confirm that it is currently early January before proceeding.")
+			}
 			
 			Button(action: {
 				Task {
