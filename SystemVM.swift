@@ -58,6 +58,7 @@ import Foundation
 		var totalStudents = 0
 		var activeStudents = 0
 		var deletedStudents = 0
+		var detailsTutorStudentCount = 0
 		
 		logMessage = "INFO:     Validating System - Stand By for Adventure! "
 		await AppLogger.shared.log(logMessage, newLine: true)
@@ -101,7 +102,7 @@ import Foundation
 		var tutorSessions: Int = 0
 		var studentSessions: Int = 0
 		
-		var tutorStudentCount: Int = 0
+		var refTutorStudentCount: Int = 0
 		var assignedStudentCount: Int = 0
 		var reassignedStudentCount: Int = 0
 		
@@ -196,7 +197,7 @@ import Foundation
 							let billedStudentRevenue = billedStudentMonth.studentBillingRows[billedStudentNum].totalBilledRevenue
 							
 							if !compareTotals(referenceDataTotal: refStudentRevenue, billedDataTotal: billedStudentRevenue) {
-								logMessage = "INFO: *** Validation Error: Billed Student revenue \(billedStudentRevenue) does not match Reference Data Student revenue \(refStudentRevenue) for \(studentName) "
+								logMessage = "INFO: *** Validation Error: Billed Student revenue: \(billedStudentRevenue) does not match Reference Data Student revenue: \(refStudentRevenue) for Student: \(studentName) "
 								await AppLogger.shared.log(logMessage)
 								validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 							}
@@ -219,7 +220,7 @@ import Foundation
 						} else {
 							let billedTutorRevenue = billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledRevenue
 							if !compareTotals(referenceDataTotal: refTutorRevenue, billedDataTotal: billedTutorRevenue) {
-								logMessage = "INFO: *** Validation Error: Billed Tutor revenue \(billedTutorRevenue) does not match Reference Data Tutor revenue \(refTutorRevenue) for \(tutorName) "
+								logMessage = "INFO: *** Validation Error: Billed Tutor revenue: \(billedTutorRevenue) does not match Reference Data Tutor revenue: \(refTutorRevenue) for Tutor: \(tutorName) "
 								await AppLogger.shared.log(logMessage)
 								validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 							}
@@ -231,7 +232,7 @@ import Foundation
 		
 		// Validate that the Tutors total cost, Student total cost, billed Student total cost and billed Tutor Total Cost all match
 		if !compareTotals(referenceDataTotal: tutorCost, billedDataTotal: studentCost) || !compareTotals(referenceDataTotal: studentCost, billedDataTotal: billedTutorTotalCost) || !compareTotals(referenceDataTotal: billedTutorTotalCost, billedDataTotal: billedStudentTotalCost) {
-			logMessage = "INFO: *** Validation Error: Tutor cost \(tutorCost), Student cost \(studentCost), Billed Tutor cost \(billedTutorTotalCost) and Billed Student total cost \(billedStudentTotalCost) do not match"
+			logMessage = "INFO: *** Validation Error: Tutor cost: \(tutorCost), Student cost: \(studentCost), Billed Tutor cost: \(billedTutorTotalCost) and Billed Student total cost: \(billedStudentTotalCost) do not match"
 			await AppLogger.shared.log(logMessage)
 			validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 			
@@ -250,14 +251,14 @@ import Foundation
 							let billedStudentCost = billedStudentMonth.studentBillingRows[billedStudentNum].totalBilledCost
 							
 							if !compareTotals(referenceDataTotal: refStudentCost, billedDataTotal: billedStudentCost) {
-								logMessage = "INFO: *** Validation Error: Billed Student cost \(billedStudentCost) does not match Reference Data Student cost \(refStudentCost) for \(studentName) "
+								logMessage = "INFO: *** Validation Error: Billed Student cost: \(billedStudentCost) does not match Reference Data Student cost: \(refStudentCost) for Student: \(studentName) "
 								await AppLogger.shared.log(logMessage)
 								validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 							}
 						}
 						
 						if (abs(student.studentTotalRevenue - student.studentTotalCost - student.studentTotalProfit) > 1.0) {
-							logMessage = "INFO: *** Validation Error: Reference Data Student profit \(student.studentTotalProfit) does not match Revenue - Cost \(student.studentTotalRevenue - student.studentTotalCost) for Student: \(studentName)  "
+							logMessage = "INFO: *** Validation Error: Reference Data Student profit: \(student.studentTotalProfit) does not match Revenue - Cost: \(student.studentTotalRevenue - student.studentTotalCost) for Student: \(studentName)  "
 							await AppLogger.shared.log(logMessage)
 							validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 						}
@@ -280,13 +281,13 @@ import Foundation
 							let billedTutorCost = billedTutorMonth.tutorBillingRows[billedTutorNum].totalBilledCost
 							
 							if !compareTotals(referenceDataTotal: refTutorCost, billedDataTotal: billedTutorCost) {
-								logMessage = "INFO: *** Validation Error: Billed Tutor cost \(billedTutorCost) does not match Reference Data Tutor cost \(refTutorCost) for \(tutorName) "
+								logMessage = "INFO: *** Validation Error: Billed Tutor cost: \(billedTutorCost) does not match Reference Data Tutor cost: \(refTutorCost) for: \(tutorName) "
 								await AppLogger.shared.log(logMessage)
 								validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 							}
 						}
 						if (abs (tutor.tutorTotalRevenue - tutor.tutorTotalCost - tutor.tutorTotalProfit) > 1.0) {
-							logMessage = "INFO: *** Validation Error: Reference Data Tutor profit \(tutor.tutorTotalProfit) does not match Revenue - Cost \(tutor.tutorTotalRevenue - tutor.tutorTotalCost) for tutor \(tutorName)  "
+							logMessage = "INFO: *** Validation Error: Reference Data Tutor profit: \(tutor.tutorTotalProfit) does not match Revenue - Cost: \(tutor.tutorTotalRevenue - tutor.tutorTotalCost) for Tutor: \(tutorName)  "
 							await AppLogger.shared.log(logMessage)
 							validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 						}
@@ -298,20 +299,26 @@ import Foundation
 		
 		// Validate that the Tutor session count, Student session count, Billed Tutor session count and the Billed Student session count all match
 		if tutorSessions != studentSessions || studentSessions != billedStudentSessionCount || billedStudentSessionCount != billedTutorSessionCount {
-			logMessage = "INFO: *** Validation Error: Tutor session count \(tutorSessions), Student session count \(studentSessions), Billed Tutor session count \(billedTutorSessionCount) and Billed Student Session count \(billedStudentSessionCount) do not match"
+			logMessage = "INFO: *** Validation Error: Tutor Session count: \(tutorSessions), Student Session count: \(studentSessions), Billed Tutor Session count: \(billedTutorSessionCount) and Billed Student Session count: \(billedStudentSessionCount) do not match"
 			await AppLogger.shared.log(logMessage)
 			validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 		}
 		
-		if tutorStudentCount != assignedStudentCount + reassignedStudentCount {
-			logMessage = "INFO: *** Validation Error: Tutor Student count \(tutorStudentCount) does not match assigned Student count \(assignedStudentCount) plus reassigned Student count \(reassignedStudentCount)-- could be due to reassignment"
+		if refTutorStudentCount != assignedStudentCount + reassignedStudentCount * 2 {			// Reassigned Students are assigned to 2 Tutors
+			logMessage = "INFO: *** Validation Error: Reference Data Tutor Student data count: \(refTutorStudentCount) does not match assigned Student data count: \(assignedStudentCount) plus reassigned Student count: \(reassignedStudentCount)"
+			await AppLogger.shared.log(logMessage)
+			validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+		}
+		
+		if detailsTutorStudentCount != assignedStudentCount + reassignedStudentCount * 2 {			// Reassigned Students are assigned to 2 Tutors
+			logMessage = "INFO: *** Validation Error: Tutor Details Tutor Student data count: \(detailsTutorStudentCount) does not match assigned Student data count: \(assignedStudentCount) plus reassigned Student count: \(reassignedStudentCount)"
 			await AppLogger.shared.log(logMessage)
 			validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 		}
 		
 		// Validate that the total number of Students in the previous month Billed Student List is equal to the number of active Students
 		if billedStudentMonth.studentBillingRows.count != totalStudents {
-			logMessage = "INFO: *** Validation Error: Total Student count \(totalStudents) does not match number of Students in \(billedMonthName) Billed Student list \(billedStudentMonth.studentBillingRows.count)"
+			logMessage = "INFO: *** Validation Error: Total Student count: \(totalStudents) does not match number of Students in \(billedMonthName) Billed Student list \(billedStudentMonth.studentBillingRows.count)"
 			await AppLogger.shared.log(logMessage)
 			validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 			// If more Students in Billed Student list, find missing Student
@@ -327,11 +334,13 @@ import Foundation
 				}
 			}
 		}
+		
 		logMessage = "INFO:       Validation Complete \n"
 		await AppLogger.shared.log(logMessage)
 		validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 		
 		
+		// Validate the Tutor data
 		func validateTutorData() async {
 			
 			var activeTutors: Int = 0
@@ -389,7 +398,7 @@ import Foundation
 			}
 	
 			
-			// Various Tutor data checks
+			// Various Tutor data checks around Tutor, Student and Service keys and names
 			
 			for tutor in referenceData.tutors.tutorsList {
 				
@@ -468,12 +477,13 @@ import Foundation
 			}
 			
 			// Check that the number of Tutors in the Reference Data list (Total/Active/Deleted) matches the counts in the Reference Data
+			// Count the total number of Students assigned to the Assigned Tutors using the ReferenceData values
 			for tutor in referenceData.tutors.tutorsList {
 				let tutorName = tutor.tutorName
 				switch tutor.tutorStatus {
 					case .TutorAssigned:
 						activeTutors += 1
-						tutorStudentCount += tutor.tutorStudentCount
+						refTutorStudentCount += tutor.tutorStudentCount
 					case .TutorUnassigned, .TutorSuspended:
 						activeTutors += 1
 						if tutor.tutorStudentCount != 0 {
@@ -521,14 +531,15 @@ import Foundation
 					
 					// Check if Student and Service counts in the Tutor Details sheet match the Tutor's counts in the Reference Data entry for the Tutor
 					let (studentCount, serviceCount, timesheetFileID) = await tutor.fetchTutorDataCounts(tutorName: tutorName)
+					detailsTutorStudentCount += studentCount
 					if studentCount != tutor.tutorStudentCount {
-						logMessage = "INFO: *** Validation Error: Reference Data Student count for Tutor: \(tutorName) is \(tutor.tutorStudentCount) but Tutor Details count is \(studentCount)"
+						logMessage = "INFO: *** Validation Error: Reference Data Student count for Tutor: \(tutorName) is \(tutor.tutorStudentCount) but Tutor Details count is: \(studentCount)"
 						await AppLogger.shared.log(logMessage)
 						validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 					}
 					
 					if serviceCount != tutor.tutorServiceCount {
-						logMessage = "INFO: *** Validation Error: Reference Data Service count for Tutor: \(tutorName) is \(tutor.tutorServiceCount) but Tutor Details count is \(serviceCount)"
+						logMessage = "INFO: *** Validation Error: Reference Data Service count for Tutor: \(tutorName) is \(tutor.tutorServiceCount) but Tutor Details count is: \(serviceCount)"
 						await AppLogger.shared.log(logMessage)
 						validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 					}
@@ -582,7 +593,7 @@ import Foundation
 			}
 		}
 		
-		
+		// Validate Student data
 		func validateStudentData() async {
 			
 			// Check that the number of Students in the Reference Data list (Total/Active/Deleted) matches the counts in the Reference Data
@@ -625,6 +636,7 @@ import Foundation
 					}
 				}
 			}
+			
 			logMessage = "INFO:           Total Students \(totalStudents), Active Students \(activeStudents), Deleted Students \(deletedStudents)"
 			await AppLogger.shared.log(logMessage)
 			validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
@@ -668,10 +680,22 @@ import Foundation
 							await AppLogger.shared.log(logMessage)
 							validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 						}
+						
+						if student.studentStatus == .StudentSuspended {
+							logMessage = "INFO: *** Validation Error - Suspended Student: \(studentName) assigned to Tutor: \(tutor.tutorName)"
+							await AppLogger.shared.log(logMessage)
+							validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+						}
+						
+						if student.studentStatus == .StudentDeleted {
+							logMessage = "INFO: *** Validation Error - Deleted Student: \(studentName) assigned to Tutor: \(tutor.tutorName)"
+							await AppLogger.shared.log(logMessage)
+							validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+						}
 					}
 				}
 				if assignedCount > 1 && student.studentStatus != .StudentReassigned {
-					logMessage = "INFO:     Validation Warning: Assigned Student: \(studentName) assigned to Tutors \(assignedTutors)"
+					logMessage = "INFO:     Validation Warning: Assigned Student: \(studentName) assigned to Tutors: \(assignedTutors)"
 					await AppLogger.shared.log(logMessage)
 					validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 				}
@@ -687,8 +711,38 @@ import Foundation
 					await AppLogger.shared.log(logMessage)
 					validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 				}
+				
+				if assignedCount > 2 && student.studentStatus == .StudentReassigned {
+					logMessage = "INFO: *** Validation Error - ReAssigned Student: \(studentName) assigned to Tutors: \(assignedTutors)"
+					await AppLogger.shared.log(logMessage)
+					validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+				}
 			}
 			
+			// Check each Tutor's Student list for entries whose key matches no Student in the Reference Data Students list (orphans),
+			// and for the same Student listed more than once for the same Tutor (duplicates)
+			for tutor in referenceData.tutors.tutorsList {
+				var seenKeys = Set<String>()
+				var reportedDuplicateKeys = Set<String>()
+				for tutorStudent in tutor.tutorStudents {
+					let tutorStudentKey = tutorStudent.studentKey
+
+					let (studentFound, _) = referenceData.students.findStudentByKey(studentKey: tutorStudentKey)
+					if !studentFound {
+						logMessage = "INFO: *** Validation Error - Tutor: \(tutor.tutorName) has Student entry with key: \(tutorStudentKey), name: \(tutorStudent.studentName) that matches no Student in Reference Data"
+						await AppLogger.shared.log(logMessage)
+						validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+					}
+
+					if !seenKeys.insert(tutorStudentKey).inserted && reportedDuplicateKeys.insert(tutorStudentKey).inserted {
+						let duplicateCount = tutor.tutorStudents.filter { $0.studentKey == tutorStudentKey }.count
+						logMessage = "INFO: *** Validation Error - Tutor: \(tutor.tutorName) has Student key: \(tutorStudentKey), name: \(tutorStudent.studentName) listed \(duplicateCount) times"
+						await AppLogger.shared.log(logMessage)
+						validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+					}
+				}
+			}
+
 			// Check to ensure no Student keys exceed the highest Student key counter in Reference Data data counts
 			if highestStudentKey > referenceData.dataCounts.highestStudentKey {
 				logMessage = "INFO: *** Validation Error - Maximum assigned Student key is \(highestStudentKey), which is higher than next available key \(referenceData.dataCounts.highestStudentKey)-- duplicate keys will result"
