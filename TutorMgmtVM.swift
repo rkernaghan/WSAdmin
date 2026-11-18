@@ -117,13 +117,19 @@ import GoogleSignIn
 								logMessage = "ERROR: Could not save Tutor data for Tutor: \(tutorName)"
 								await AppLogger.shared.log(logMessage, level: .error)
 							} else {
-								addResult = await referenceData.services.saveServiceData()
+								addResult = await referenceData.tutors.saveWSTutorData()
 								if !addResult {
-									logMessage = "ERROR: Could not save Services data for Tutor: \(tutorName)"
+									logMessage = "ERROR: Could not save Tutor Details Name/Email WSTutor account data for Tutor: \(tutorName)"
 									await AppLogger.shared.log(logMessage, level: .error)
 								} else {
-									logMessage = "INFO: Saved Services data for Tutor: \(tutorName)"
-									await AppLogger.shared.log(logMessage, level: .info)
+									addResult = await referenceData.services.saveServiceData()
+									if !addResult {
+										logMessage = "ERROR: Could not save Services data for Tutor: \(tutorName)"
+										await AppLogger.shared.log(logMessage, level: .error)
+									} else {
+										logMessage = "INFO: Saved Tutor and Services data for Tutor: \(tutorName)"
+										await AppLogger.shared.log(logMessage, level: .info)
+									}
 								}
 							}
 						}
@@ -300,6 +306,18 @@ import GoogleSignIn
 																logMessage = "ERROR: Could not save Tutor data when updaing Tutor: \(tutorName)"
 																print(logMessage)
 																await AppLogger.shared.log(logMessage, level: .error)
+															} else {
+																updateResult = await referenceData.tutors.saveWSTutorData()
+																if !updateResult {
+																	logMessage = "ERROR: Could not save Tutor name/email WSTutor data when updating Tutor: \(tutorName)"
+																	print(logMessage)
+																	await AppLogger.shared.log(logMessage, level: .error)
+																} else {
+																	logMessage = "INFO: Saved Tutor data and WSTutor name/emaildata for Tutor: \(tutorName)"
+																	print(logMessage)
+																	await AppLogger.shared.log(logMessage, level: .info)
+																}
+																	
 															}
 														}
 													}
@@ -346,9 +364,20 @@ import GoogleSignIn
 			referenceData.tutors.tutorsList[tutorNum].tutorType = tutorType
 			updateResult = await referenceData.tutors.saveTutorData()
 			if !updateResult {
-				logMessage = "ERROR: Could not save Tutor data when updaing Tutor: \(tutorName)"
+				logMessage = "ERROR: Could not save Tutor misc data when updating Tutor: \(tutorName)"
 				print(logMessage)
 				await AppLogger.shared.log(logMessage, level: .error)
+			} else {
+				updateResult = await referenceData.tutors.saveWSTutorData()
+				if !updateResult {
+					logMessage = "ERROR: Could not save WSTutor name/email data when updating Tutor: \(tutorName)"
+					print(logMessage)
+					await AppLogger.shared.log(logMessage, level: .error)
+				} else {
+					logMessage = "INFO: saved Tutor misc data and WSTutor name/email data updating Tutor: \(tutorName)"
+					print(logMessage)
+					await AppLogger.shared.log(logMessage, level: .info)
+				}
 			}
 		}
 		
@@ -550,131 +579,141 @@ import GoogleSignIn
 						print(logMessage)
 						await AppLogger.shared.log(logMessage, level: .error)
 					} else {
-						//Unassign all the Services assigned to the Tutor
-						
-						// Ensure the Tutor Services are loaded for the Tutor
-						guard await referenceData.ensureTutorDetailsLoaded(tutorID: objectID) else {
-							deleteResult = false
-							logMessage = "ERROR: could not load Tutor Details for Tutor: \(referenceData.tutors.tutorsList[tutorNum].tutorName) before unassigning Services"
-							errorMessage += logMessage + "\n"
-							await AppLogger.shared.log(logMessage, level: .error)
-							continue
-						}
-						
-						var tutorServiceNum = 0
-						let tutorServiceCount = referenceData.tutors.tutorsList[tutorNum].tutorServiceCount
-						while tutorServiceNum < tutorServiceCount {
-							let serviceKey = referenceData.tutors.tutorsList[tutorNum].tutorServices[tutorServiceNum].serviceKey
-							let (serviceFound, serviceNum) = referenceData.services.findServiceByKey(serviceKey: serviceKey)
-							if serviceFound, let serviceNum {
-								referenceData.services.servicesList[serviceNum].decreaseServiceUseCount()
-							}
-							tutorServiceNum += 1
-						}
-						referenceData.tutors.tutorsList[tutorNum].tutorServiceCount = 0
-						
-						let saveServiceResult = await referenceData.services.saveServiceData()
-						if !saveServiceResult {
-							logMessage = "ERROR: Could not save Services Data when deleting Tutor: \(referenceData.tutors.tutorsList[tutorNum].tutorName)"
+						// Save the updated Tutor name/email data in the Tutor Details Ref Data sheet
+						let saveWSTutorResult = await referenceData.tutors.saveWSTutorData()
+						if !saveWSTutorResult {
+							logMessage = "ERROR: Could not save Tutor data in Tutor Details RefData deleting Tutor"
 							errorMessage += logMessage + "\n"
 							deleteResult = false
 							print(logMessage)
 							await AppLogger.shared.log(logMessage, level: .error)
 						} else {
-							referenceData.dataCounts.decreaseActiveTutorCount()
-							let saveCountResult = await referenceData.dataCounts.saveDataCounts()
-							if !saveCountResult {
-								logMessage = "ERROR: Could not save Data Counts deleting Tutor "
+							
+							// Ensure the Tutor Services are loaded for the Tutor
+							guard await referenceData.ensureTutorDetailsLoaded(tutorID: objectID) else {
+								deleteResult = false
+								logMessage = "ERROR: could not load Tutor Details for Tutor: \(referenceData.tutors.tutorsList[tutorNum].tutorName) before unassigning Services"
+								errorMessage += logMessage + "\n"
+								await AppLogger.shared.log(logMessage, level: .error)
+								continue
+							}
+							
+							//Unassign all the Services assigned to the Tutor
+							var tutorServiceNum = 0
+							let tutorServiceCount = referenceData.tutors.tutorsList[tutorNum].tutorServiceCount
+							while tutorServiceNum < tutorServiceCount {
+								let serviceKey = referenceData.tutors.tutorsList[tutorNum].tutorServices[tutorServiceNum].serviceKey
+								let (serviceFound, serviceNum) = referenceData.services.findServiceByKey(serviceKey: serviceKey)
+								if serviceFound, let serviceNum {
+									referenceData.services.servicesList[serviceNum].decreaseServiceUseCount()
+								}
+								tutorServiceNum += 1
+							}
+							referenceData.tutors.tutorsList[tutorNum].tutorServiceCount = 0
+							
+							let saveServiceResult = await referenceData.services.saveServiceData()
+							if !saveServiceResult {
+								logMessage = "ERROR: Could not save Services Data when deleting Tutor: \(referenceData.tutors.tutorsList[tutorNum].tutorName)"
 								errorMessage += logMessage + "\n"
 								deleteResult = false
 								print(logMessage)
 								await AppLogger.shared.log(logMessage, level: .error)
-							}
-							
-							// Remove Tutor from Billed Tutor list for the previous month
-							let (prevMonthName, billingYear) = getPrevMonthYear()
-							let tutorBillingFileName = tutorBillingFileNamePrefix + billingYear
-							
-							let tutorBillingMonth = TutorBillingMonth(monthName: prevMonthName)
-							
-							// Get the File ID of the Billed Tutor spreadsheet for the year
-							do {
-								(result, tutorBillingFileID) = try await getFileID(fileName: tutorBillingFileName)
-								if !result {
-									deleteResult = false
-									logMessage = "ERROR: Could not get File ID for Tutor Billing File \(tutorBillingFileName)"
+							} else {
+								referenceData.dataCounts.decreaseActiveTutorCount()
+								let saveCountResult = await referenceData.dataCounts.saveDataCounts()
+								if !saveCountResult {
+									logMessage = "ERROR: Could not save Data Counts deleting Tutor "
 									errorMessage += logMessage + "\n"
+									deleteResult = false
 									print(logMessage)
 									await AppLogger.shared.log(logMessage, level: .error)
-								} else {
-									// Read in the Billed Tutors for the previous month
-									let getTutorMonthResult = await tutorBillingMonth.getTutorBillingMonth(monthName: prevMonthName, tutorBillingFileID: tutorBillingFileID, loadValidatedData: false)
-									if !getTutorMonthResult {
-										logMessage = "ERROR: Could not load Tutor Billing data for \(prevMonthName)"
-										errorMessage += logMessage + "\n"
+								}
+								
+								// Remove Tutor from Billed Tutor list for the previous month
+								let (prevMonthName, billingYear) = getPrevMonthYear()
+								let tutorBillingFileName = tutorBillingFileNamePrefix + billingYear
+								
+								let tutorBillingMonth = TutorBillingMonth(monthName: prevMonthName)
+								
+								// Get the File ID of the Billed Tutor spreadsheet for the year
+								do {
+									(result, tutorBillingFileID) = try await getFileID(fileName: tutorBillingFileName)
+									if !result {
 										deleteResult = false
+										logMessage = "ERROR: Could not get File ID for Tutor Billing File \(tutorBillingFileName)"
+										errorMessage += logMessage + "\n"
 										print(logMessage)
 										await AppLogger.shared.log(logMessage, level: .error)
 									} else {
-										// Mark Tutor as deleted in the to Billed Tutor list for the month
-										let tutorName = referenceData.tutors.tutorsList[tutorNum].tutorName
-										let (billedTutorFound, billedTutorNum) = tutorBillingMonth.findBilledTutorByName(billedTutorName: tutorName)
-										if billedTutorFound == false {
-											deleteResult = false
-											logMessage = "ERROR: Could not find Tutor: \(tutorName) in Billed Tutor list for month \(prevMonthName)"
+										// Read in the Billed Tutors for the previous month
+										let getTutorMonthResult = await tutorBillingMonth.getTutorBillingMonth(monthName: prevMonthName, tutorBillingFileID: tutorBillingFileID, loadValidatedData: false)
+										if !getTutorMonthResult {
+											logMessage = "ERROR: Could not load Tutor Billing data for \(prevMonthName)"
 											errorMessage += logMessage + "\n"
+											deleteResult = false
 											print(logMessage)
 											await AppLogger.shared.log(logMessage, level: .error)
 										} else {
-											// Save the updated Billed Tutor list for the month
-											tutorBillingMonth.deleteBilledTutor(billedTutorNum: billedTutorNum)
-											let saveTutorMonthResult = await tutorBillingMonth.saveTutorBillingData(tutorBillingFileID: tutorBillingFileID, billingMonth: prevMonthName, saveValidatedTutorData: false)
-											if !saveTutorMonthResult {
-												logMessage = "ERROR: Could not save Tutor Billing data for \(prevMonthName)"
-												errorMessage += logMessage + "\n"
+											// Mark Tutor as deleted in the to Billed Tutor list for the month
+											let tutorName = referenceData.tutors.tutorsList[tutorNum].tutorName
+											let (billedTutorFound, billedTutorNum) = tutorBillingMonth.findBilledTutorByName(billedTutorName: tutorName)
+											if billedTutorFound == false {
 												deleteResult = false
+												logMessage = "ERROR: Could not find Tutor: \(tutorName) in Billed Tutor list for month \(prevMonthName)"
+												errorMessage += logMessage + "\n"
 												print(logMessage)
 												await AppLogger.shared.log(logMessage, level: .error)
 											} else {
-												
-												// Delete the Tutor Details sheet for the Tutor
-												do {
-													if let sheetID = try await getSheetIdByName(spreadsheetID: tutorDetailsFileID, sheetName: tutorName) {
-														tutorSheetID = sheetID
-														let deleteFileData = try await deleteSheet(spreadsheetID: tutorDetailsFileID, sheetID: tutorSheetID)
-														if deleteFileData == nil {
-															logMessage = "ERROR: Could not delete Tutor Details sheet for \(tutorName)"
-															errorMessage += logMessage + "\n"
+												// Save the updated Billed Tutor list for the month
+												tutorBillingMonth.deleteBilledTutor(billedTutorNum: billedTutorNum)
+												let saveTutorMonthResult = await tutorBillingMonth.saveTutorBillingData(tutorBillingFileID: tutorBillingFileID, billingMonth: prevMonthName, saveValidatedTutorData: false)
+												if !saveTutorMonthResult {
+													logMessage = "ERROR: Could not save Tutor Billing data for \(prevMonthName)"
+													errorMessage += logMessage + "\n"
+													deleteResult = false
+													print(logMessage)
+													await AppLogger.shared.log(logMessage, level: .error)
+												} else {
+													
+													// Delete the Tutor Details sheet for the Tutor
+													do {
+														if let sheetID = try await getSheetIdByName(spreadsheetID: tutorDetailsFileID, sheetName: tutorName) {
+															tutorSheetID = sheetID
+															let deleteFileData = try await deleteSheet(spreadsheetID: tutorDetailsFileID, sheetID: tutorSheetID)
+															if deleteFileData == nil {
+																logMessage = "ERROR: Could not delete Tutor Details sheet for \(tutorName)"
+																errorMessage += logMessage + "\n"
+																deleteResult = false
+																print(logMessage)
+																await AppLogger.shared.log(logMessage, level: .error)
+															} else {
+																await AppLogger.shared.log("INFO: Tutor: \(tutorName) is deleted", level: .info)
+															}
+														} else {
 															deleteResult = false
+															logMessage = "ERROR: Could not get Sheet ID for Tutor: \(tutorName) in Tutor Details spreadsheet"
+															errorMessage += logMessage + "\n"
 															print(logMessage)
 															await AppLogger.shared.log(logMessage, level: .error)
-														} else {
-															await AppLogger.shared.log("INFO: Tutor: \(tutorName) is deleted", level: .info)
 														}
-													} else {
+													} catch {
 														deleteResult = false
-														logMessage = "ERROR: Could not get Sheet ID for Tutor: \(tutorName) in Tutor Details spreadsheet"
+														logMessage = "ERROR: could not get Sheet ID for Tutor: \(tutorName) in Tutor Details spreadsheet to delete Tutors details sheet"
 														errorMessage += logMessage + "\n"
 														print(logMessage)
 														await AppLogger.shared.log(logMessage, level: .error)
 													}
-												} catch {
-													deleteResult = false
-													logMessage = "ERROR: could not get Sheet ID for Tutor: \(tutorName) in Tutor Details spreadsheet to delete Tutors details sheet"
-													errorMessage += logMessage + "\n"
-													print(logMessage)
-													await AppLogger.shared.log(logMessage, level: .error)
 												}
 											}
 										}
 									}
+								} catch {
+									deleteResult = false
+									logMessage = "ERROR: Could not get File ID for Billed Tutor File: \(tutorBillingFileName)"
+									errorMessage += logMessage + "\n"
+									print(logMessage)
+									await AppLogger.shared.log(logMessage, level: .error)
 								}
-							} catch {
-								deleteResult = false
-								logMessage = "ERROR: Could not get File ID for Billed Tutor File: \(tutorBillingFileName)"
-								errorMessage += logMessage + "\n"
-								print(logMessage)
-								await AppLogger.shared.log(logMessage, level: .error)
 							}
 						}
 					}

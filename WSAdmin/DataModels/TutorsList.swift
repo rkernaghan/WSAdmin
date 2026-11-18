@@ -10,7 +10,7 @@ import Foundation
 // The TutorsList contains an array of Tutor objects and the functions to manage the array
 //
 @MainActor @Observable class TutorsList {
-	var tutorsList = [Tutor]()				// Array or Tutor objects
+	var tutorsList = [Tutor]()				// Array of Tutor objects
 	var isTutorDataLoaded: Bool				// Indicator as to whether the Tutor data has been read in from the ReferenceData sheet yet
 	
 	init() {
@@ -148,6 +148,32 @@ import Foundation
 	}
 
 	//
+	// This function saves the Tutor name and emails in the Tutor Details RefData sheet to be used for Tutors to authenticate
+	// in the WSTutor app.
+	//
+	func saveWSTutorData() async -> Bool {
+		var result: Bool = true
+		var logMessage: String
+		
+		// Create a 2D array of Tutor data from the Tutors List object array
+		let updateValues = unloadTutorWSTutorRows()
+		// Write the 2D array back to the Reference Data spreadsheet
+		//		let count = updateValues.count
+		let range = PgmConstants.tutorDetailsTutorRange + String(updateValues.count + 1)
+		do {
+			result = try await writeSheetCells(fileID: tutorDetailsFileID, range: range, values: updateValues, logNote: "Tutor Details Name/EMail rows")
+		} catch {
+			logMessage = "ERROR: Saving Tutor Details Name/Email rows failed"
+			print(logMessage)
+			await AppLogger.shared.log(logMessage, level: .error)
+			result = false
+		}
+		
+		return(result)
+	}
+	
+	
+	//
 	// This function takes the attributes for each Tutor object in the Tutors List object array and copies them to a 2 dimensional array, which it returns,
 	// for saving to the ReferenceData spreadsheet
 	//
@@ -183,6 +209,31 @@ import Foundation
 		return( updateValues)
 	}
 
+	//
+	// This function takes the attributes for each Tutor object in the Tutors List object array and copies them to a 2 dimensional array, which it returns,
+	// for saving to the ReferenceData spreadsheet
+	//
+	func unloadTutorWSTutorRows() -> [[String]] {
+		
+		var updateValues = [[String]]()
+		// Loop through each Tutor copying the attributes to a 2D array
+		var tutorNum = 0
+		let tutorCount = self.tutorsList.count
+		while tutorNum < tutorCount {
+			let tutorKey = tutorsList[tutorNum].tutorKey
+			let tutorName = tutorsList[tutorNum].tutorName
+			let tutorEmail = tutorsList[tutorNum].tutorEmail
+			let tutorStatus = String(describing: tutorsList[tutorNum].tutorStatus.rawValue)
+
+			// Add a new row to the 2D array containing the Tutor object attributes
+			updateValues.insert([tutorKey, tutorName, tutorEmail, tutorStatus], at: tutorNum)
+			tutorNum += 1
+		}
+		// Add a blank row to end in case this was a delete to eliminate last row from Reference Data spreadsheet
+		updateValues.insert([" ", " ", " ", " "], at: tutorNum)
+		
+		return( updateValues)
+	}
 }
 
 

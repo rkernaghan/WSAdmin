@@ -61,6 +61,8 @@ struct PgmConstants {
 	static let tutorDataTutorNameCell = "!B2:B2"
 	static let tutorDataTimesheetFileIDRange = "!B3:B3"
 	
+	static let tutorDetailsTutorRange = "RefData!D2:G"
+	
 	static let tutorStartingRowNumber = 2
 	static let tutorKeyPosition = 0
 	static let tutorNamePosition = 1
