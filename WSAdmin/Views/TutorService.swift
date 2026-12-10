@@ -7,20 +7,22 @@
 
 import Foundation
 
+// This object contains the the data and functions for Tutor Service (a Service assigned to a specific Tutor).  This data is stored in the
+// Tutor Details sheet for the Tutor.
 @Observable class TutorService: Identifiable {
 	
-	var serviceKey: String
-	var timesheetServiceName: String
-	var invoiceServiceName: String
-	var billingType: BillingTypeOption
-	var cost1: Double
+	var serviceKey: String				// Key of the Service
+	var timesheetServiceName: String		// Name of the Service to display in the Timesheet
+	var invoiceServiceName: String			// Name of the Service to display in the Invoice to clients
+	var billingType: BillingTypeOption		// Service Billing type (Fixed, Variable)
+	var cost1: Double				// Service cost value 1
 	var cost2: Double
 	var cost3: Double
-	var totalCost: Double
-	var price1: Double
+	var totalCost: Double				// Total cost
+	var price1: Double				// Service price value 1
 	var price2: Double
 	var price3: Double
-	var totalPrice: Double
+	var totalPrice: Double				// Total price
 	let id = UUID()
 	
 	init(serviceKey: String, timesheetName: String, invoiceName: String,  billingType: BillingTypeOption, cost1: Double, cost2: Double, cost3: Double, price1: Double, price2: Double, price3: Double) {
@@ -38,6 +40,8 @@ import Foundation
 		self.totalPrice = price1 + price2 + price3
 	}
 	
+	// computeSessionCostPrice takes a duration for a tutoring session and computes the quantity, rate, cost and price used in an invoice based on Billing Type
+	// This is the basic billing formula for a tutoring session
 	func computeSessionCostPrice(duration: Int) -> (Double, Double, Double, Double) {
 		
 		var cost: Double = 0.0

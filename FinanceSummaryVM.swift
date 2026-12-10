@@ -9,6 +9,7 @@ import Foundation
 @MainActor
 @Observable class FinanceSummaryVM {
 	
+	// This function builds a summary of business finance data by month using the Tutor Billing sheets for each year. It displays and sums sessions, revenue, cost, profit, billing tutors, etc.
 	func buildFinanceSummary() async -> [FinanceSummaryRow] {
 		
 		var financeMessage: String

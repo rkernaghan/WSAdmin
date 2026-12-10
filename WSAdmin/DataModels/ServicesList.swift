@@ -7,9 +7,9 @@
 
 import Foundation
 
-
+// This object contains the set of Service objects in the system
 @MainActor @Observable class ServicesList {
-	var servicesList = [Service]()
+	var servicesList = [Service]()			// An array of Services objects
 	var isServiceDataLoaded: Bool			// Indicator as to whether the Service data has been read in from the ReferenceData sheet yet
 	
 	init() {

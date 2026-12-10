@@ -7,7 +7,7 @@
 
 import Foundation
 
-// The data and functions for an individual Location (city)
+// This object contains the data and functions for an individual Location (city)
 //
 @Observable class Location: Identifiable {
 	var locationKey: String				// Unique key for the Location

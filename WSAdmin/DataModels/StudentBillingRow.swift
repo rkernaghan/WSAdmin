@@ -29,25 +29,25 @@ class StudentBillingRow {
 	var totalValidatedProfit: Double
 	
 	init(studentName: String, monthBillingSessions: Int, monthBillingCost: Double, monthBillingRevenue: Double, monthBillingProfit: Double, totalBillingSessions: Int, totalBillingCost: Double, totalBillingRevenue: Double, totalBillingProfit: Double, tutorName: String, studentBillingStatus: StudentBillingStatusOption, monthValidatedSessions: Int, monthValidatedCost: Double, monthValidatedRevenue: Double, monthValidatedProfit: Double, totalValidatedSessions: Int, totalValidatedCost: Double, totalValidatedRevenue: Double, totalValidatedProfit: Double) {
-		self.studentName = studentName
-		self.monthBilledSessions = monthBillingSessions
-		self.monthBilledCost = monthBillingCost
-		self.monthBilledRevenue = monthBillingRevenue
-		self.monthBilledProfit = monthBillingProfit
-		self.totalBilledSessions = totalBillingSessions
-		self.totalBilledCost = totalBillingCost
-		self.totalBilledRevenue = totalBillingRevenue
-		self.totalBilledProfit = totalBillingProfit
-		self.tutorName = tutorName
-		self.studentBillingStatus = studentBillingStatus
-		self.monthValidatedSessions = monthValidatedSessions
-		self.monthValidatedCost = monthValidatedCost
-		self.monthValidatedRevenue = monthValidatedRevenue
-		self.monthValidatedProfit = monthValidatedProfit
-		self.totalValidatedSessions = totalValidatedSessions
-		self.totalValidatedCost = totalValidatedCost
-		self.totalValidatedRevenue = totalValidatedRevenue
-		self.totalValidatedProfit = totalValidatedProfit
+		self.studentName = studentName					// Name of Student
+		self.monthBilledSessions = monthBillingSessions			// Number of tutoring sessions for the Student for this month
+		self.monthBilledCost = monthBillingCost				// Total cost of the tutoring sessions for the Student for this month
+		self.monthBilledRevenue = monthBillingRevenue			// Total revenue of the totoring sessions for the Student this month
+		self.monthBilledProfit = monthBillingProfit			// Total profit of the tutoring sessions for the Student this month
+		self.totalBilledSessions = totalBillingSessions			// Total (from system start) billing sessions for the Student including this month
+		self.totalBilledCost = totalBillingCost				// Total (from system start) cost for the Student including this month
+		self.totalBilledRevenue = totalBillingRevenue			// Total (from system start) revenue for the Student including this month
+		self.totalBilledProfit = totalBillingProfit			// Total (from system start) profit for the Student including this month
+		self.tutorName = tutorName					// Tutor name doing the billing
+		self.studentBillingStatus = studentBillingStatus		// Student status (Active, Suspended, Deleted)
+		self.monthValidatedSessions = monthValidatedSessions		// no longer used (was used for a special function to validate the data)
+		self.monthValidatedCost = monthValidatedCost			// no longer used
+		self.monthValidatedRevenue = monthValidatedRevenue		// no longer used
+		self.monthValidatedProfit = monthValidatedProfit		// no longer used
+		self.totalValidatedSessions = totalValidatedSessions		// no longer used
+		self.totalValidatedCost = totalValidatedCost			// no longer used
+		self.totalValidatedRevenue = totalValidatedRevenue 		// no longer used
+		self.totalValidatedProfit = totalValidatedProfit		// no longer used (was used for a special function to validate the data)
 		
 	}
 	

@@ -7,8 +7,9 @@
 
 import Foundation
 
+// This object is the set of Students object in the system and the functions to manage that set
 @MainActor @Observable class StudentsList {
-	var studentsList = [Student]()
+	var studentsList = [Student]()			// An array of Student objects
 	var isStudentDataLoaded: Bool			// Indicator as to whether the Service data has been read in from the ReferenceData sheet yet
 	
 	init() {

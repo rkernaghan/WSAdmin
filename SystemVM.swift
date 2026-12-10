@@ -24,10 +24,11 @@ import Foundation
 	//	- that Service names and keys are not duplicated
 	//	- that Location names and keys are not duplicated
 	//	- that Tutor names and keys are not duplicated
-	//	- that the Student keys in the RefData match the Student keys in thr Tutor Details sheet for each Tutor
-	//	- that the Service keys in the RefData match the Service keys in thr Tutor Details sheet for each Tutor
+	//	- that the Student keys in the RefData match the Student keys in the Tutor Details sheet for each Tutor
+	//	- that the Service keys in the RefData match the Service keys in the Tutor Details sheet for each Tutor
 	//	- that the number of Students in the Reference Data list (Total/Active/Deleted) matches the counts in the Reference Data
 	//	- that each Student Name in the Reference Data is in the current Student Billing sheet
+	//	- that the Tutor assigned to each Student in the current Student Billing sheet is correct
 	//	- that each Student Status is valid
 	//	- that each Student is in the Billed Student list for the current month
 	//	- that each Student's Location name is valid
@@ -478,6 +479,22 @@ import Foundation
 			
 			// Check that the number of Tutors in the Reference Data list (Total/Active/Deleted) matches the counts in the Reference Data
 			// Count the total number of Students assigned to the Assigned Tutors using the ReferenceData values
+			
+			// Get the sheet names and IDs of the Tutor Details spreadsheet once, rather than once per Tutor
+			var tutorDetailsSheetIDs: [String: Int]?
+			do {
+				tutorDetailsSheetIDs = try await getSheetIdsByName(spreadsheetID: tutorDetailsFileID)
+				if tutorDetailsSheetIDs == nil {
+					logMessage = "INFO: *** Validation Error: could not get list of Tutor Details sheets"
+					await AppLogger.shared.log(logMessage)
+					validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+				}
+			} catch {
+				logMessage = "INFO: *** Validation Error: could not get list of Tutor Details sheets, error: \(error.localizedDescription)"
+				await AppLogger.shared.log(logMessage, level: .error)
+				validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+			}
+			
 			for tutor in referenceData.tutors.tutorsList {
 				let tutorName = tutor.tutorName
 				switch tutor.tutorStatus {
@@ -507,16 +524,10 @@ import Foundation
 				
 				if tutor.tutorStatus != .TutorDeleted {
 					// Validate that there is one Tutor Details sheet for each active (non-deleted) Tutor
-					do {
-						let sheetNum = try await getSheetIdByName(spreadsheetID: tutorDetailsFileID, sheetName: tutorName )
-						if sheetNum == nil {
-							logMessage = "INFO: *** Validation Error: could not get Tutor Details sheet ID for Tutor: \(tutorName)"
-							await AppLogger.shared.log(logMessage)
-							validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
-						}
-					} catch {
-						logMessage = "INFO: *** Validation Error: could not get Tutor Details sheet ID for Tutor: \(tutorName), error: \(error.localizedDescription)"
-						await AppLogger.shared.log(logMessage, level: .error)
+					// (if the sheet list could not be read, that has already been reported above)
+					if let tutorDetailsSheetIDs, tutorDetailsSheetIDs[tutorName] == nil {
+						logMessage = "INFO: *** Validation Error: could not get Tutor Details sheet ID for Tutor: \(tutorName)"
+						await AppLogger.shared.log(logMessage)
 						validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 					}
 					
@@ -556,17 +567,13 @@ import Foundation
 			await AppLogger.shared.log(logMessage)
 			validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 			
-			do {
-				let tutorDetailsSheetCount = try await getSheetCount(spreadsheetID: tutorDetailsFileID)
+			if let tutorDetailsSheetIDs {
+				let tutorDetailsSheetCount = tutorDetailsSheetIDs.count
 				if (tutorDetailsSheetCount - 1) != activeTutors {	// Subtract 1 from sheet count for shared RefData sheet
 					logMessage = "INFO: *** Validation Error - count of active tutors: \(activeTutors) does not equal number of Tutor Details sheets: \(tutorDetailsSheetCount)"
 					await AppLogger.shared.log(logMessage)
 					validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 				}
-			} catch {
-				logMessage = "INFO: *** Validation Error: could not get count of TutorDetails sheets, error: \(error.localizedDescription)"
-				await AppLogger.shared.log(logMessage, level: .error)
-				validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
 			}
 			
 			if totalTutors != referenceData.dataCounts.totalTutors {
@@ -620,11 +627,21 @@ import Foundation
 				
 				// Check if Student found in Billed Student List for current/previous month
 				if student.studentStatus != .StudentDeleted {
-					let (studentFoundFlag, _) = billedStudentMonth.findBilledStudentByStudentName(billedStudentName: studentName)
+					let (studentFoundFlag, billedStudentNum) = billedStudentMonth.findBilledStudentByStudentName(billedStudentName: studentName)
 					if !studentFoundFlag {
 						logMessage = "INFO: *** Validation Error: Student: \(studentName) not found in Billed Student Month for \(billedMonthName)"
 						await AppLogger.shared.log(logMessage)
 						validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText:logMessage))
+					} else {
+						// Check is proper Tutor Name in Billed Student
+						if student.studentStatus == .StudentAssigned {
+							if student.studentCurrentTutorName != billedStudentMonth.studentBillingRows[billedStudentNum].tutorName {
+								logMessage = "ERROR: *** Validation Error: Student: \(studentName) in Billed Student Month for \(billedMonthName) has incorrect Tutor: \(billedStudentMonth.studentBillingRows[billedStudentNum].tutorName) and should be: \(student.studentCurrentTutorName)"
+								await AppLogger.shared.log(logMessage)
+								validationMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText:logMessage))
+							}
+							
+						}
 					}
 					
 					// Validate the Location Name for the Student

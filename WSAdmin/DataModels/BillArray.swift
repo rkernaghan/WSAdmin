@@ -101,7 +101,7 @@ class BillArray {
 		return (false, 0)
 	}
     
-	// 
+	// generateInvoice
 	@MainActor func generateInvoice( referenceData: ReferenceData, billingMessages: WindowMessages) -> Invoice {
 		var clientName: String = ""
 		var clientEmail: String = ""

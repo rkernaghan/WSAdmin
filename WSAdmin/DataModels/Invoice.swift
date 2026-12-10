@@ -10,12 +10,12 @@ import Foundation
 // An Invoice onject holds a collection of InvoiceLines and the totals for the invoice.
 //
 @Observable class Invoice: Identifiable {
-	var invoiceLines = [InvoiceLine]()
-	var totalCost: Double = 0.0
-	var totalRevenue: Double = 0.0
-	var totalProfit: Double = 0.0
-	var totalSessions: Int = 0
-	var monthName: String = ""
+	var invoiceLines = [InvoiceLine]()		// An array of InvoiceLine objects
+	var totalCost: Double = 0.0			// Total cost for the invoice
+	var totalRevenue: Double = 0.0			// Total revenue for the invoice
+	var totalProfit: Double = 0.0			// Total profit for the invoice
+	var totalSessions: Int = 0			// Total sessions in the invoice
+	var monthName: String = ""			// Month name for the invoice
 	var isInvoiceLoaded: Bool
 	
 	init() {

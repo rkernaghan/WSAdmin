@@ -9,13 +9,14 @@ import Foundation
 // TutorBillingMonth manages the Tutor billing stat data stored in the Tutor Billing Summary <year> spreadsheet.
 //
 class TutorBillingMonth {
-	var tutorBillingRows = [TutorBillingRow]()
-	var monthName: String
+	var tutorBillingRows = [TutorBillingRow]()		// An array of TutorBillingRow objects
+	var monthName: String					// The name of the month the TutorBillingMonth covers
 	
 	init(monthName: String) {
 		self.monthName = monthName
 	}
 	
+	// Finds a Tutor by name in the set of TutorsBillingRows
 	func findBilledTutorByName(billedTutorName: String) -> (Bool, Int) {
 		
 		if let index = tutorBillingRows.firstIndex(
@@ -26,20 +27,23 @@ class TutorBillingMonth {
 		return (false, 0)
 	}
     
+	// Adds a new BillingTutorRow to the set for a month initialized to zero values
 	func addNewBilledTutor(tutorName: String) {
 		let newTutorBillingRow = TutorBillingRow(tutorName: tutorName, monthBillingSessions: 0, monthBillingHours: 0, monthBillingCost: 0.0, monthBillingRevenue: 0.0, monthBillingProfit: 0.0,  q1BilledSessions: 0, q1BilledHours: 0, q1BilledCost: 0.0, q1BilledRevenue: 0.0, q1BilledProfit: 0.0, q2BilledSessions: 0, q2BilledHours: 0, q2BilledCost: 0.0, q2BilledRevenue: 0.0, q2BilledProfit: 0.0, q3BilledSessions: 0, q3BilledHours: 0, q3BilledCost: 0.0, q3BilledRevenue: 0.0, q3BilledProfit: 0.0, q4BilledSessions: 0, q4BilledHours: 0, q4BilledCost: 0.0, q4BilledRevenue: 0.0, q4BilledProfit: 0.0, totalBillingSessions: 0, totalBillingHours: 0, totalBillingCost: 0.0, totalBillingRevenue: 0.0, totalBillingProfit: 0.0, tutorBillingStatus: .BilledTutorActive)
 		self.tutorBillingRows.append(newTutorBillingRow)
 	}
 	
+	// Adds a passed-in TutorBillingRow to the set for a month
 	func insertBilledTutorRow(tutorBillingRow: TutorBillingRow) {
 		self.tutorBillingRows.append(tutorBillingRow)
 	}
 	
+	// Deletes a BilledTutorRow from the set for the moth
 	func deleteBilledTutor(billedTutorNum: Int) {
 		self.tutorBillingRows[billedTutorNum].tutorBillingStatus = .BilledTutorDeleted
 	}
 	
-	
+	// Reads in a TutorBillingMonth from a TutorBillingMonth sheet for the year and loads the data into a TutorBillingMonth object for the month
 	func getTutorBillingMonth(monthName: String, tutorBillingFileID: String, loadValidatedData: Bool) async -> Bool {
 		var completionFlag = true
 		var tutorBillingCount: Int = 0
@@ -76,7 +80,6 @@ class TutorBillingMonth {
 						await AppLogger.shared.log(logMessage, level: .error)
 						completionFlag = false
 					}
-					
 				}
 //				} else {
 //					completionFlag = false
@@ -367,7 +370,7 @@ class TutorBillingMonth {
 					if billingMonth != "Jan" {
 						let newTutorBillingRow = TutorBillingRow(tutorName: tutorName, monthBillingSessions: 0, monthBillingHours: 0.0, monthBillingCost: 0.0, monthBillingRevenue: 0.0, monthBillingProfit: 0.0, q1BilledSessions: q1Sessions, q1BilledHours: q1Hours, q1BilledCost: q1Cost, q1BilledRevenue: q1Revenue, q1BilledProfit: q1Profit, q2BilledSessions: q2Sessions, q2BilledHours: q2Hours, q2BilledCost: q2Cost, q2BilledRevenue: q2Revenue, q2BilledProfit: q2Profit, q3BilledSessions: q3Sessions, q3BilledHours: q3Hours, q3BilledCost: q3Cost, q3BilledRevenue: q3Revenue, q3BilledProfit: q3Profit, q4BilledSessions: q4Sessions, q4BilledHours: q4Hours, q4BilledCost: q4Cost, q4BilledRevenue: q4Revenue, q4BilledProfit: q4Profit, totalBillingSessions: totalBillingSessions, totalBillingHours: totalBillingHours, totalBillingCost: totalBillingCost, totalBillingRevenue: totalBillingRevenue, totalBillingProfit: totalBillingProfit, tutorBillingStatus: tutorBillingStatus)
 						self.tutorBillingRows.append(newTutorBillingRow)
-					} else {
+					} else {			// If month is January, Q1 data values are set to zero
 						let newTutorBillingRow = TutorBillingRow(tutorName: tutorName, monthBillingSessions: 0, monthBillingHours: 0.0, monthBillingCost: 0.0, monthBillingRevenue: 0.0, monthBillingProfit: 0.0, q1BilledSessions: 0, q1BilledHours: 0.0, q1BilledCost: 0.0, q1BilledRevenue: 0.0, q1BilledProfit: 0.0, q2BilledSessions: 0, q2BilledHours: 0.0, q2BilledCost: 0.0, q2BilledRevenue: 0.0, q2BilledProfit: 0.0, q3BilledSessions: 0, q3BilledHours: 0.0, q3BilledCost: 0.0, q3BilledRevenue: 0.0, q3BilledProfit: 0.0, q4BilledSessions: 0, q4BilledHours: 0.0, q4BilledCost: 0.0, q4BilledRevenue: 0.0, q4BilledProfit: 0.0, totalBillingSessions: totalBillingSessions, totalBillingHours: totalBillingHours, totalBillingCost: totalBillingCost, totalBillingRevenue: totalBillingRevenue, totalBillingProfit: totalBillingProfit, tutorBillingStatus: tutorBillingStatus)
 						self.tutorBillingRows.append(newTutorBillingRow)
 						}

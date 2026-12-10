@@ -7,15 +7,15 @@
 
 import Foundation
 
-// The data and functions to track general count and other data about the system.  Counts are used to read and write data to the Reference Data sheet
+// This object contains the data and functions to track counts about Tutors, Students, Serivces and Locations and other data about the system.  Counts are used to read and write data to the Reference Data sheet to set range values.
 //
 @MainActor class DataCounts {
 	var totalStudents: Int = 0			// Total Students in the system
 	var activeStudents: Int = 0			// Active (Status not Deleted or Suspended)
 	var highestStudentKey: Int = 0			// Highest unique key number for the Students
-	var totalTutors: Int = 0
-	var activeTutors: Int = 0
-	var highestTutorKey: Int = 0
+	var totalTutors: Int = 0			// Total Tutors in the system
+	var activeTutors: Int = 0			// Active (Status not Deleted or Suspended)
+	var highestTutorKey: Int = 0			// Highest unique key number for the Tutors
 	var totalServices: Int = 0
 	var activeServices: Int = 0
 	var highestServiceKey: Int = 0
@@ -90,6 +90,7 @@ import Foundation
 		
 	}
 	
+	// fetchDataCounts reads in the system Data Counts (counts of Student, Service, Tutor and Location data values) from the referencedata Google sheet and stores them in the DataCounts instance.
 	func fetchDataCounts(referenceData: ReferenceData) async -> Bool {
 		var completionFlag: Bool = true
 		var sheetCells = [[String]]()
@@ -125,6 +126,7 @@ import Foundation
 		return(completionFlag)
 	}
 	
+	// loadDataCountRows takes a sheetCells array of data count values and loads them into the Data Counts instance
 	func loadDataCountRows(sheetCells: [[String]] ) {
 		
 		self.totalStudents = Int(sheetCells[PgmConstants.dataCountTotalStudentsRow][PgmConstants.dataCountTotalStudentsCol]) ?? 0
@@ -144,7 +146,7 @@ import Foundation
 		self.isDataCountsLoaded = true
 	}
 	
-	
+	// saveDataCounts would save the current data count values from the Data Counts instance and write them back to the referenceData Google sheets
 	func saveDataCounts() async -> Bool {
 		var completionFlag: Bool = true
 		var logMessage: String
@@ -171,8 +173,7 @@ import Foundation
 		return(completionFlag)
 	}
 
-
-	
+	// unloadDataCoutRows takes the data counts data from the Data Counts instance and stores them in an updateValues array in preparation for saving to the referenceData sheet
 	func unloadDataCountRows() -> [[String]] {
 		
 		var updateValues = [[String]]()

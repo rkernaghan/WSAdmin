@@ -7,7 +7,7 @@
 
 import Foundation
 
-// The TutorsList contains an array of Tutor objects and the functions to manage the array
+// The TutorsList object contains an array of Tutor objects and the functions to manage the array
 //
 @MainActor @Observable class TutorsList {
 	var tutorsList = [Tutor]()				// Array of Tutor objects

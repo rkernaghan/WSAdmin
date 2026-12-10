@@ -6,15 +6,16 @@
 //
 import Foundation
 
-// StudentBillingMonth holds an array os StudentBillingRow instances.  Each array represents the Student Billing data for one month.
+// StudentBillingMonth holds an array of StudentBillingRow instances.  Each array represents the Student Billing data for one month.
 class StudentBillingMonth {
-	var studentBillingRows = [StudentBillingRow]()
-	var monthName: String
+	var studentBillingRows = [StudentBillingRow]()		// An array of Student Billing Row objects
+	var monthName: String					// Name of the month the StudentBillingMonth object covers
 	
 	init(monthName: String) {
 		self.monthName = monthName
 	}
 	
+	// Finds a Student by name in the set of StudentBillingRows
 	func findBilledStudentByStudentName(billedStudentName: String) -> (Bool, Int) {
 		
 		if let index = studentBillingRows.firstIndex(
@@ -98,7 +99,7 @@ class StudentBillingMonth {
 			
 			let rowSize = sheetCells[rowNumber].count
 			var tutorName = ""
-			if rowSize == PgmConstants.studentBillingTutorCol + 2 {
+			if rowSize >= PgmConstants.studentBillingTutorCol + 2 {
 				tutorName = sheetCells[rowNumber][PgmConstants.studentBillingTutorCol]
 			}
 			

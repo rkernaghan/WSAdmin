@@ -8,7 +8,7 @@
 import Foundation
 import GoogleSignIn
 
-// Data and functions to maintain an array of Location objects
+// Data and functions to maintain an array of Location objects and the functions to manage that set
 //
 @MainActor @Observable class LocationsList {
 	var locationsList = [Location]()			// Array of Location objects

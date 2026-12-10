@@ -61,10 +61,10 @@ func getFileID(fileName: String) async throws -> (Bool, String) {
 	}
 }
 
-// readSheetCells - reads a range of cells from a Google Sheet
+// readSheetCells - reads a specific range of cells from a Google Sheet
 //	Parameters:
 //		fileID: the Google Drive FileID of the spreadsheet
-//		range: the cell range to retrieve
+//		range: the specific cell range to retrieve
 //	Returns:
 //		sheetData: an optional SheetData struct containing the retrieved cells in sheetdata.values
 //	Throws:
@@ -116,6 +116,61 @@ func readSheetCells(fileID: String, range: String, logNote: String, trackVersion
 	}
 
 	return sheetData
+}
+
+extension SheetData {
+	// SheetData defines its own init(from:), which removes the automatic memberwise initializer, so provide one here
+	init(range: String, majorDimension: String, values: [[String]]) {
+		self.range = range
+		self.majorDimension = majorDimension
+		self.values = values
+	}
+}
+
+// readSheetRange - reads an unbounded range of cells from a Google Sheet to the first blank row
+//	Parameters:
+//		fileID: the Google Drive FileID of the spreadsheet
+//		range: the column range and starting row to retrieve (e.g. "Sheet1!D2:F")
+//		logNote: text identifying the caller, included in the log messages
+//	Returns:
+//		sheetData: an optional SheetData struct containing the retrieved cells in sheetdata.values, up to but not including the first blank row.
+//		           sheetData.range is adjusted to the rows returned (e.g. "Sheet1!D2:F11" if row 12 is the first blank row).
+//		           Returns nil if no valid access token is available.
+//	Throws:
+//
+func readSheetRange(fileID: String, range: String, logNote: String) async throws -> SheetData? {
+
+	// Read the whole open-ended range. The Sheets API returns rows down to the last row that has data, so a blank row in the
+	// middle comes back as an empty (or all-empty) array, and blank rows after the last data row are not returned at all.
+	// trackVersion is false because the snapshot would hold the untrimmed range rather than the rows returned here.
+	guard let fullData = try await readSheetCells(fileID: fileID, range: range, logNote: logNote, trackVersion: false) else {
+		return nil
+	}
+
+	// Keep rows up to, but not including, the first blank row. A row is blank when all of its cells are empty or whitespace.
+	var rowsBeforeBlank = [[String]]()
+	for row in fullData.values {
+		let rowIsBlank = row.allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+		if rowIsBlank {
+			break
+		}
+		rowsBeforeBlank.append(row)
+	}
+
+	// Rebuild the range to cover only the rows kept, e.g. "Sheet1!D2:F" with a first blank row of 12 becomes "Sheet1!D2:F11".
+	// If the range isn't in the expected "[Sheet!]<col><row>:<col>" form, fall back to the range the API reported.
+	var returnedRange = fullData.range
+	if let match = range.wholeMatch(of: /(.*!)?([A-Za-z]+)(\d+):([A-Za-z]+)/),
+	   let startRow = Int(match.3) {
+		let sheetPrefix = match.1.map(String.init) ?? ""
+		let endRow = rowsBeforeBlank.isEmpty ? startRow : startRow + rowsBeforeBlank.count - 1		// nothing before the blank row reports the first row only
+		returnedRange = "\(sheetPrefix)\(match.2)\(startRow):\(match.4)\(endRow)"
+	}
+
+	let logMessage = "                     INFO: readSheetRange \(logNote) - Range: \(range), FileID \(fileID) - \(rowsBeforeBlank.count) rows before first blank row"
+	await AppLogger.shared.log(logMessage)
+
+	return SheetData(range: returnedRange, majorDimension: fullData.majorDimension, values: rowsBeforeBlank)
 }
 
 // writeSheetCells - writes a set of cells to a Google Sheets spreadsheet
@@ -550,59 +605,67 @@ func addPermissionToFile(fileID: String, role: String, type: String, emailAddres
 }
 
 
+// getSheetIdsByName - Function to get the sheet IDs of all of the sheets in a Google Drive spreadsheet with a single API call.
+// Use this instead of calling getSheetIdByName repeatedly (once per sheet) when several sheets in the same spreadsheet are needed.
+//	Parameters:
+//		spreadsheetID: the Google Drive FileID of the spreadsheet
+//	Returns:
+//		a dictionary of sheet name to sheet ID for every sheet in the spreadsheet (empty if the response could not be parsed),
+//		or nil if no valid access token is available.  The count of the dictionary is the count of sheets in the spreadsheet.
+//	Throws:
+//
+func getSheetIdsByName(spreadsheetID: String) async throws -> [String: Int]? {
+	var logMessage: String
+	
+	let urlString = "https://sheets.googleapis.com/v4/spreadsheets/\(spreadsheetID)?fields=sheets.properties(sheetId,title)"
+	
+	guard let accessToken = await TokenStore.shared.validAccessToken() else {
+		return nil
+	}
+	
+	guard let url = URL(string: urlString) else {
+		logMessage = "ERROR: invalid URLString in getSheetIdsByName URL: \(urlString)"
+		await AppLogger.shared.log(logMessage, level: .error)
+		throw URLError(.badURL)
+	}
+	
+	// Set up the request
+	var request = URLRequest(url: url)
+	request.httpMethod = "GET"
+	request.addValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+	
+	let (data, _) = try await performRequestWithRetry(
+		request: request,
+		maxAttempts: PgmConstants.maxSheetAttempts,
+		context: "Utilities.getSheetIdsByName - SpreadsheetID: \(spreadsheetID)"
+	)
+	
+	// Parse the response JSON into a sheet name to sheet ID dictionary
+	var sheetIDs = [String: Int]()
+	if let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
+	   let sheets = json["sheets"] as? [[String: Any]] {
+		for sheet in sheets {
+			if let properties = sheet["properties"] as? [String: Any],
+			   let title = properties["title"] as? String,
+			   let sheetId = properties["sheetId"] as? Int {
+				sheetIDs[title] = sheetId
+			}
+		}
+	}
+	return sheetIDs
+}
+
 // getSheetIDByName- Function to get the sheet ID of an individual sheet in a Google Drive spreadsheet
+// This makes one API call per lookup; when looking up several sheets in one spreadsheet use getSheetIdsByName once instead.
 //	Parameters:
 //		spreadsheetID: the Google Drive FileID of the spreadsheet
 //		sheetName: the name of individual sheet in the spreadsheet
 //	Returns:
-//		returns the fileID of the Google Drive spreadsheet sheet
+//		returns the sheet ID of the sheet in the Google Drive spreadsheet, or nil if the sheet was not found
 //	Throws:
 //
 func getSheetIdByName(spreadsheetID: String, sheetName: String) async throws -> Int? {
-	var logMessage: String
-	    
-	let urlString = "https://sheets.googleapis.com/v4/spreadsheets/\(spreadsheetID)?fields=sheets.properties"
-	
-	let accessToken = await TokenStore.shared.validAccessToken()
-	if accessToken != nil {
-		if let accessToken = accessToken {
-			
-			guard let url = URL(string: urlString) else {
-				logMessage = "ERROR: invalid URLString in getSheetIDByName URL: \(urlString)"
-				await AppLogger.shared.log(logMessage, level: .error)
-				throw URLError(.badURL)
-			}
-			
-			// Set up the request
-			var request = URLRequest(url: url)
-			request.httpMethod = "GET"
-			request.addValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
-			
-			let maxAttempts = PgmConstants.maxSheetAttempts // number of times to retry
-			
-			let (data, response) = try await performRequestWithRetry(
-				request: request,
-				maxAttempts: maxAttempts,
-				context: "Utilities.getSheetID - SpreadsheetID: \(spreadsheetID)"
-			)
-			
-			// Parse the response JSON to find the sheet ID
-			if let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
-			   let sheets = json["sheets"] as? [[String: Any]] {
-				
-				for sheet in sheets {
-					if let properties = sheet["properties"] as? [String: Any],
-					   let title = properties["title"] as? String,
-					   let sheetId = properties["sheetId"] as? Int,
-					   title == sheetName {
-						return sheetId // Return the sheet ID if the name matches
-					}
-				}
-			}
-		}
-	}
-	// If the sheet name was not found, return nil
-	return nil
+	return try await getSheetIdsByName(spreadsheetID: spreadsheetID)?[sheetName]
 }
 
 // Function to add a new sheet to a Google Sheets spreadsheet
