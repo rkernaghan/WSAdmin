@@ -101,19 +101,9 @@ class BillArray {
 		return (false, 0)
 	}
     
-	// generateInvoice
+	// generateInvoice create an Invoice instance from a BillArray and generates progress messages to display as it proceeds
 	@MainActor func generateInvoice( referenceData: ReferenceData, billingMessages: WindowMessages) -> Invoice {
-		var clientName: String = ""
-		var clientEmail: String = ""
-		var address1 : String = ""
-		var address2 : String = ""
-		var city: String = ""
-		var state: String = ""
-		var zipCode: String = ""
 		var clientPhone: String = ""
-		var clientInvoiceDate: String = ""
-		var clientDueDate: String = ""
-		var clientTerms: String = ""
 		var dueDateStr: String = ""
 		let brandingTheme = "Standard"
 		let accountCode = referenceData.dataCounts.accountCode
@@ -144,22 +134,37 @@ class BillArray {
 			dueDateStr = invoiceDate
 		}
 		
-		var prevClientName = ""
 		var clientNum = 0
 		// Loop through each client in the billClients, which is a list of clients being billed in this invoice
 		while clientNum < billClients.count {
-			//   print("Client : \(billClients[clientNum].clientName) ")
+			
 			var billItemNum = 0
 			// Loop through each tutoring session for the client
 			while billItemNum < billClients[clientNum].billItems.count {
+				
+				// Use the Tutor Name from the BillArray to get the tutorNum from the Tutors referenceData
 				let tutorName = billClients[clientNum].billItems[billItemNum].tutorName
 				let (tutorFound, tutorNum) = referenceData.tutors.findTutorByName(tutorName: tutorName)
-				if tutorFound, let tutorNum {
+				if !tutorFound {
+					let logMessage = "ERROR: could not find Tutor: \(tutorName) in ReferenceData parsing Bill Array for Client \(billClients[clientNum].clientName)"
+					billingMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+					Task {
+						await AppLogger.shared.log(logMessage, level: .error)
+					}
+				} else if let tutorNum {
+					
+					// Take the timesheetServiceName and use it to find the tutorServiceNum of the Services assigned to the Tutor
 					timesheetServiceName = billClients[clientNum].billItems[billItemNum].timesheetServiceName
 					let (tutorServiceFound, tutorServiceNum) = referenceData.tutors.tutorsList[tutorNum].findTutorServiceByName(serviceName: timesheetServiceName)
-					if tutorServiceFound, let tutorServiceNum {
+					if !tutorServiceFound {
+						let logMessage = "ERROR: could not find Timesheet Service: \(timesheetServiceName) assigned to Tutor: \(tutorName) parsing Bill Array for Client \(billClients[clientNum].clientName)"
+						billingMessages.addMessageLine(windowLineText: WindowMessageLine(windowLineText: logMessage))
+						Task {
+							await AppLogger.shared.log(logMessage, level: .error)
+						}
+					} else if let tutorServiceNum {
 						
-						// Get the ServiceCode for the Service using TimesheetServiceName
+						// Get the ServiceCode for the Service using the TimesheetServiceName
 						let (serviceFound, serviceNum) = referenceData.services.findServiceByName(timesheetName: timesheetServiceName)
 						if !serviceFound {
 							let logMessage = "ERROR: could not find Service: \(timesheetServiceName) to get Service Code"
@@ -169,9 +174,8 @@ class BillArray {
 							}
 						} else if let serviceNum {
 							let serviceCode = referenceData.services.servicesList[serviceNum].serviceCode
-							
 							duration = billClients[clientNum].billItems[billItemNum].duration
-							
+							// Calculate costs for that Service for that Tutor
 							let (quantity, rate, cost, price) = referenceData.tutors.tutorsList[tutorNum].tutorServices[tutorServiceNum].computeSessionCostPrice(duration: duration)
 							
 							// Get the Invoice Service Name and remove any commas from the name (there should not be any commas but this is a double check)
@@ -182,8 +186,6 @@ class BillArray {
 							newInvoice.totalSessions += 1		// Increment the running total sessions for this invoice
 							
 							let studentName = billClients[clientNum].billItems[billItemNum].studentName
-							let notes = billClients[clientNum].billItems[billItemNum].notes
-							let serviceDate = billClients[clientNum].billItems[billItemNum].serviceDate
 							let timesheetServiceName = billClients[clientNum].billItems[billItemNum].timesheetServiceName
 							
 							let (foundFlag, studentNum) = referenceData.students.findStudentByName(studentName: studentName)
@@ -197,39 +199,11 @@ class BillArray {
 							} else if let studentNum {
 								let studentLocation = referenceData.students.studentsList[studentNum].studentLocation
 								
-								clientName = billClients[clientNum].clientName
-								clientEmail = billClients[clientNum].clientEmail
-								address1 = billClients[clientNum].clientAddress1
-								address2 = billClients[clientNum].clientAddress2
-								city = billClients[clientNum].clientCity
-								state = billClients[clientNum].clientState
-								zipCode = billClients[clientNum].clientZipCode
-								var description = serviceDate + " - " + invoiceServiceName + " - " + tutorName
-								if (notes != "") {
-									description += " - " + notes
-								}
-								
-								// If this is the same client as the previous tutoring session in this invoice, some attributes are blank as required by QuickBooks CSV format
-//								if clientName == prevClientName {
-//									clientName = ""
-//									clientEmail = ""
-//									clientDueDate = ""
-//									clientInvoiceDate = ""
-//									clientTerms = ""
-//								} else {			// If this session is for a different client, fill in client name, due date, etc
-									prevClientName = clientName
-									clientDueDate = dueDateStr
-									clientTerms = PgmConstants.termsString
-									clientInvoiceDate = invoiceDate
-//								}
 								// Add a line to the invoice with the tutoring session data
-								let invoiceLine = InvoiceLine(invoiceNum: String(referenceData.dataCounts.highestInvoiceNumber + 1), clientName: clientName, clientEmail: clientEmail, addressLine1: address1, addressLine2: address2, city: city, State: state, zipCode: zipCode, invoiceDate: clientInvoiceDate, dueDate: clientDueDate, terms: clientTerms, locationName: studentLocation, tutorName: tutorName, serviceCode: serviceCode, itemName: invoiceServiceName, description: description, quantity: fixedQuantity, duration: duration, rate: String(rate), amount: price, taxCode: String(price.formatted(.number.grouping(.never).precision(.fractionLength(2)))) + PgmConstants.taxCodeString, serviceDate: billClients[clientNum].billItems[billItemNum].serviceDate, studentName: studentName, cost: cost, accountCode: accountCode, brandingTheme: brandingTheme)
-							newInvoice.addInvoiceLine(invoiceLine: invoiceLine)
-							
+								let invoiceLine = makeInvoiceLine(client: billClients[clientNum], item: billClients[clientNum].billItems[billItemNum], invoiceNum: referenceData.dataCounts.highestInvoiceNumber + 1, invoiceServiceName: invoiceServiceName, serviceCode: serviceCode, studentLocation: studentLocation, quantity: fixedQuantity, rate: rate, price: price, cost: cost, invoiceDate: invoiceDate, dueDate: dueDateStr, accountCode: accountCode, brandingTheme: brandingTheme)
+								newInvoice.addInvoiceLine(invoiceLine: invoiceLine)
 							}
-							
 						}
-						
 					}
 				}
 				billItemNum += 1
@@ -238,11 +212,35 @@ class BillArray {
 			referenceData.dataCounts.increaseHighestInvoiceNumber()				// Invoice numbers increase for each client (not each session)
 		}
 
-		
 		newInvoice.totalProfit = newInvoice.totalRevenue - newInvoice.totalCost
 		newInvoice.isInvoiceLoaded = true
-		//        newInvoice.printInvoice()
 		return(newInvoice)
+	}
+	
+	// makeInvoiceLine builds the InvoiceLine for one tutoring session (BillItem) of a client
+	//	Parameters:
+	//		client: the BillClient being billed (supplies the name, email and address)
+	//		item: the BillItem for the tutoring session
+	//		invoiceNum: the invoice number for this client
+	//		invoiceServiceName: the Service name to show on the invoice (commas already removed)
+	//		serviceCode: the accounting code for the Service
+	//		studentLocation: the Student's location (city)
+	//		quantity, rate, price, cost: the amounts computed for the session
+	//		invoiceDate, dueDate: the dates of the invoice, formatted as MM/dd/yyyy
+	//		accountCode, brandingTheme: invoice-wide settings
+	//	Returns:
+	//		the InvoiceLine for the session
+	//
+	private func makeInvoiceLine(client: BillClient, item: BillItem, invoiceNum: Int, invoiceServiceName: String, serviceCode: String, studentLocation: String, quantity: String, rate: Double, price: Double, cost: Double, invoiceDate: String, dueDate: String, accountCode: String, brandingTheme: String) -> InvoiceLine {
+		
+		var description = item.serviceDate + " - " + invoiceServiceName + " - " + item.tutorName
+		if item.notes != "" {
+			description += " - " + item.notes
+		}
+		
+		let taxCode = String(price.formatted(.number.grouping(.never).precision(.fractionLength(2)))) + PgmConstants.taxCodeString
+		
+		return InvoiceLine(invoiceNum: String(invoiceNum), clientName: client.clientName, clientEmail: client.clientEmail, addressLine1: client.clientAddress1, addressLine2: client.clientAddress2, city: client.clientCity, State: client.clientState, zipCode: client.clientZipCode, invoiceDate: invoiceDate, dueDate: dueDate, terms: PgmConstants.termsString, locationName: studentLocation, tutorName: item.tutorName, serviceCode: serviceCode, itemName: invoiceServiceName, description: description, quantity: quantity, duration: item.duration, rate: String(rate), amount: price, taxCode: taxCode, serviceDate: item.serviceDate, studentName: item.studentName, cost: cost, accountCode: accountCode, brandingTheme: brandingTheme)
 	}
 	
 	// Prints a the elements of a BillArray (used for debugging processes)

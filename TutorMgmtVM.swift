@@ -598,7 +598,7 @@ import GoogleSignIn
 								continue
 							}
 							
-							//Unassign all the Services assigned to the Tutor
+							// Unassign all the Services assigned to the Tutor
 							var tutorServiceNum = 0
 							let tutorServiceCount = referenceData.tutors.tutorsList[tutorNum].tutorServiceCount
 							while tutorServiceNum < tutorServiceCount {
